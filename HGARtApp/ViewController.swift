@@ -8,7 +8,6 @@ class ViewController: UIViewController {
     private var arSceneManager: ARSceneManager!
     private var arCoreManager: ARSceneCoreManager!
     private var sceneView: ARSCNView!
-    private var hasPresentedCameraWarning: Bool = false
     private var launchLoader: LaunchLoaderView?
     private var launchLoaderShownAt: Date = Date()
     private var onboarding: OnboardingView?
@@ -35,7 +34,6 @@ class ViewController: UIViewController {
         super.viewDidAppear(animated)
 
         resumeExperience()
-        presentCameraDeniedIfNeeded()
     }
 
     private func showOnboarding() {
@@ -60,7 +58,6 @@ class ViewController: UIViewController {
         showLaunchLoader()
         setupManagers()
         showScanChrome()
-        presentCameraDeniedIfNeeded()
     }
 
     private func showScanChrome() {
@@ -104,18 +101,6 @@ class ViewController: UIViewController {
         launchLoader?.dismiss(minimumVisibleSince: launchLoaderShownAt)
         launchLoader = nil
     }
-
-    private func presentCameraDeniedIfNeeded() {
-        let status: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
-
-        guard hasStartedScanning, status == .denied || status == .restricted, !hasPresentedCameraWarning else { return }
-
-        hideLaunchLoader()
-        let deniedVC: CameraPermissionDeniedViewController = CameraPermissionDeniedViewController()
-        deniedVC.modalPresentationStyle = .fullScreen
-        present(deniedVC, animated: true, completion: nil)
-        hasPresentedCameraWarning = true
-    }
     
     private func setupSceneView() {
         
@@ -134,16 +119,14 @@ class ViewController: UIViewController {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
        
         if status == .denied || status == .restricted {
-            
-            presentCameraDeniedIfNeeded()
-            
+            hideLaunchLoader()
             return
         } else if status == .notDetermined {
             
             AVCaptureDevice.requestAccess(for: .video) { granted in
                 DispatchQueue.main.async {
                     if !granted {
-                        self.presentCameraDeniedIfNeeded()
+                        self.hideLaunchLoader()
                     } else {
                         self.setupManagers()
                     }
@@ -191,17 +174,11 @@ class ViewController: UIViewController {
         present(alert, animated: true)
     }
     
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        hasPresentedCameraWarning = false
-    }
-    
     override func viewWillDisappear(_ animated: Bool) {
-        
         super.viewWillDisappear(animated)
-        
         pauseExperience()
     }
+
     @objc private func pauseExperience() {
         arSceneManager?.setExperienceActive(false)
         sceneView?.session.pause()

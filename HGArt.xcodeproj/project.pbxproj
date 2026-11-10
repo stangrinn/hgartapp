@@ -75,7 +75,6 @@
 		FBAACA3A2E7AF47E004CF90E /* Exceptions for "HGARtApp" folder in "HGArtClip" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Controllers/CameraPermissionDeniedViewController.swift,
 				Helpers/PlayerObserver.swift,
 				Helpers/PreloaderScene.swift,
 				Managers/ARSceneCoreManager.swift,
