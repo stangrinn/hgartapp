@@ -49,7 +49,14 @@ class ViewController: UIViewController {
         onboarding = nil
         showLaunchLoader()
         setupManagers()
+        showScanChrome()
         presentCameraDeniedIfNeeded()
+    }
+
+    private func showScanChrome() {
+        let chrome = ScanChromeView(frame: view.bounds)
+        chrome.onInfo = { [weak self] in self?.presentHowItWorks() }
+        view.addSubview(chrome)
     }
 
     private func presentHowItWorks() {
