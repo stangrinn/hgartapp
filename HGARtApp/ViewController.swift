@@ -8,17 +8,23 @@ class ViewController: UIViewController {
     private var arSceneManager: ARSceneManager!
     private var arCoreManager: ARSceneCoreManager!
     private var sceneView: ARSCNView!
-    private var hasPresentedCameraWarning = false
+    private var hasPresentedCameraWarning: Bool = false
     private var launchLoader: LaunchLoaderView?
-    private var launchLoaderShownAt = Date()
+    private var launchLoaderShownAt: Date = Date()
     private var onboarding: OnboardingView?
     private var howItWorks: HowItWorksView?
-    private var hasStartedScanning = false
+    private var hasStartedScanning: Bool = false
+    private static let onboardingCollapsedKey: String = "onboardingCollapsed"
     
     override func viewDidLoad() {
         super.viewDidLoad()
         setupSceneView()
-        showOnboarding()
+
+        if UserDefaults.standard.bool(forKey: Self.onboardingCollapsedKey) {
+            startScanning()
+        } else {
+            showOnboarding()
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(pauseExperience),
             name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resumeExperience),
@@ -38,6 +44,9 @@ class ViewController: UIViewController {
         onboarding.layer.zPosition = 998
         onboarding.onStartScanning = { [weak self] in self?.startScanning() }
         onboarding.onHowItWorks = { [weak self] in self?.presentHowItWorks() }
+        onboarding.onCollapse = {
+            UserDefaults.standard.set(true, forKey: ViewController.onboardingCollapsedKey)
+        }
         view.addSubview(onboarding)
         self.onboarding = onboarding
     }
@@ -97,12 +106,12 @@ class ViewController: UIViewController {
     }
 
     private func presentCameraDeniedIfNeeded() {
-        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        let status: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
 
         guard hasStartedScanning, status == .denied || status == .restricted, !hasPresentedCameraWarning else { return }
 
         hideLaunchLoader()
-        let deniedVC = CameraPermissionDeniedViewController()
+        let deniedVC: CameraPermissionDeniedViewController = CameraPermissionDeniedViewController()
         deniedVC.modalPresentationStyle = .fullScreen
         present(deniedVC, animated: true, completion: nil)
         hasPresentedCameraWarning = true

@@ -42,13 +42,31 @@ final class HowItWorksView: UIView {
         glass.contentView.backgroundColor = UIColor(white: 0, alpha: 0.55)
         sheet.addSubview(glass)
 
-        let content = UIStackView(arrangedSubviews: [makeHeader(), makeSteps(), makeCTA()])
+        let scroll = UIScrollView()
+        scroll.showsVerticalScrollIndicator = false
+        scroll.alwaysBounceVertical = false
+        let steps = makeSteps()
+        steps.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(steps)
+
+        let content = UIStackView(arrangedSubviews: [makeHeader(), scroll, makeCTA()])
         content.axis = .vertical
         content.spacing = 16
         content.translatesAutoresizingMaskIntoConstraints = false
         glass.contentView.addSubview(content)
 
+        // Prefer the full content height; yield to the safe area on small screens.
+        let preferredHeight = scroll.heightAnchor.constraint(equalTo: steps.heightAnchor)
+        preferredHeight.priority = .defaultHigh
+
         NSLayoutConstraint.activate([
+            preferredHeight,
+            steps.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            steps.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            steps.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            steps.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            steps.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            sheet.topAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.topAnchor, constant: 8),
             sheet.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             sheet.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             sheet.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor),

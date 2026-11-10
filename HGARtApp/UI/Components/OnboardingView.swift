@@ -13,8 +13,34 @@ final class OnboardingView: UIView {
         static let grabber = UIColor(white: 1, alpha: 0.3)
     }
 
+    private struct Page {
+        let icon: String
+        let title: String
+        let message: String
+    }
+
+    private let pages: [OnboardingView.Page] = [
+        Page(icon: "IconScan", title: "Bring the art to life",
+             message: "Point your camera at any Helena Grinshpun painting. It will start moving and sound — you can record and share the moment."),
+        Page(icon: "IconSound", title: "Listen to the story",
+             message: "Every painting has its own soundtrack and voice. Turn your sound on — headphones make it even better."),
+        Page(icon: "IconRecord", title: "Record & share",
+             message: "Tap the red button to film the living artwork, then save it to Photos or share the moment with friends.")
+    ]
+
+    private var pageIndex = 0
+    private var sheet: UIView?
+    private lazy var handle = makeHandle()
+    private var isCollapsed = false
+    private let illustrationIcon = UIImageView()
+    private let titleLabel = UILabel()
+    private let messageLabel = UILabel()
+    private var dotViews: [UIView] = []
+    private var dotWidths: [NSLayoutConstraint] = []
+
     var onStartScanning: (() -> Void)?
     var onHowItWorks: (() -> Void)?
+    var onCollapse: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -31,7 +57,24 @@ final class OnboardingView: UIView {
         let sheet = makeSheet()
         addSubview(sheet)
 
+        for direction in [UISwipeGestureRecognizer.Direction.left, .right, .up, .down] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
+            swipe.direction = direction
+            sheet.addGestureRecognizer(swipe)
+        }
+
+        let tap = UITapGestureRecognizer(target: self, action: #selector(sheetTapped))
+        tap.cancelsTouchesInView = false
+        sheet.addGestureRecognizer(tap)
+        self.sheet = sheet
+
+        addSubview(handle)
+
         NSLayoutConstraint.activate([
+            handle.leadingAnchor.constraint(equalTo: leadingAnchor),
+            handle.trailingAnchor.constraint(equalTo: trailingAnchor),
+            handle.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor),
+            handle.heightAnchor.constraint(equalToConstant: 44),
             sheet.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             sheet.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             sheet.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor)
@@ -113,18 +156,24 @@ final class OnboardingView: UIView {
         illustration.layer.borderWidth = 1
         illustration.layer.borderColor = Style.stroke.cgColor
 
-        let scan = UIImageView(image: UIImage(named: "IconScan")?.withRenderingMode(.alwaysTemplate))
+        let scan = illustrationIcon
+        scan.image = UIImage(named: pages[0].icon)?.withRenderingMode(.alwaysTemplate)
         scan.tintColor = Style.primary
         scan.translatesAutoresizingMaskIntoConstraints = false
         illustration.addSubview(scan)
 
-        let title = label("Bring the art to life",
-                          font: UIFont(name: "CormorantGaramond-Medium", size: 30) ?? .systemFont(ofSize: 30, weight: .medium),
-                          color: Style.primary, kern: 0)
+        let title = titleLabel
+        title.textAlignment = .center
+        title.font = UIFont(name: "CormorantGaramond-Medium", size: 30) ?? .systemFont(ofSize: 30, weight: .medium)
+        title.textColor = Style.primary
+        title.text = pages[0].title
 
-        let message = label("Point your camera at any Helena Grinshpun painting. It will start moving and sound — you can record and share the moment.",
-                            font: .systemFont(ofSize: 15), color: Style.secondary, kern: 0)
+        let message = messageLabel
+        message.textAlignment = .center
+        message.font = .systemFont(ofSize: 15)
+        message.textColor = Style.secondary
         message.numberOfLines = 0
+        message.text = pages[0].message
 
         let body = UIStackView(arrangedSubviews: [logo, illustration, title, message, makeDots()])
         body.axis = .vertical
@@ -156,14 +205,101 @@ final class OnboardingView: UIView {
 
         let stack = UIStackView(arrangedSubviews: dots)
         stack.spacing = 6
+        dotViews = dots
 
         for (index, dot) in dots.enumerated() {
             dot.layer.cornerRadius = 3
-            dot.widthAnchor.constraint(equalToConstant: index == 0 ? 20 : 6).isActive = true
+            let width = dot.widthAnchor.constraint(equalToConstant: index == 0 ? 20 : 6)
+            width.isActive = true
+            dotWidths.append(width)
             dot.heightAnchor.constraint(equalToConstant: 6).isActive = true
         }
 
         return stack
+    }
+
+    @objc private func swiped(_ gesture: UISwipeGestureRecognizer) {
+        switch gesture.direction {
+        case .down: setCollapsed(true)
+        case .up: setCollapsed(false)
+        default: changePage(by: gesture.direction == .left ? 1 : -1)
+        }
+    }
+
+    @objc private func sheetTapped() {
+        if isCollapsed { setCollapsed(false) }
+    }
+
+    // Sheet slides off-screen; only a handle bar stays above the home indicator.
+    private func setCollapsed(_ collapsed: Bool) {
+        guard let sheet, collapsed != isCollapsed else { return }
+
+        isCollapsed = collapsed
+        if collapsed { onCollapse?() }
+        let offset = collapsed ? sheet.bounds.height + 40 : 0
+        handle.isHidden = false
+
+        UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: []) {
+            sheet.transform = CGAffineTransform(translationX: 0, y: offset)
+            self.handle.alpha = collapsed ? 1 : 0
+        } completion: { _ in
+            self.handle.isHidden = !self.isCollapsed
+        }
+    }
+
+    private func makeHandle() -> UIView {
+        let area = UIView()
+        area.translatesAutoresizingMaskIntoConstraints = false
+        area.alpha = 0
+        area.isHidden = true
+
+        let bar = UIView()
+        bar.backgroundColor = Style.primary
+        bar.layer.cornerRadius = 2.5
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        area.addSubview(bar)
+
+        NSLayoutConstraint.activate([
+            bar.widthAnchor.constraint(equalToConstant: 134),
+            bar.heightAnchor.constraint(equalToConstant: 5),
+            bar.centerXAnchor.constraint(equalTo: area.centerXAnchor),
+            bar.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -8)
+        ])
+
+        for direction in [UISwipeGestureRecognizer.Direction.up] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
+            swipe.direction = direction
+            area.addGestureRecognizer(swipe)
+        }
+
+        area.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTapped)))
+
+        return area
+    }
+
+    @objc private func handleTapped() { setCollapsed(false) }
+
+    private func changePage(by delta: Int) {
+        guard !isCollapsed else { return }
+
+        let next = pageIndex + delta
+        guard pages.indices.contains(next) else { return }
+
+        pageIndex = next
+        let page = pages[next]
+
+        UIView.transition(with: self, duration: 0.2, options: .transitionCrossDissolve, animations: {
+            self.illustrationIcon.image = UIImage(named: page.icon)?.withRenderingMode(.alwaysTemplate)
+            self.titleLabel.text = page.title
+            self.messageLabel.text = page.message
+
+            for (index, dot) in self.dotViews.enumerated() {
+                dot.backgroundColor = index == next ? Style.primary : Style.grabber
+                self.dotWidths[index].constant = index == next ? 20 : 6
+            }
+
+            self.layoutIfNeeded()
+        })
     }
 
     private func makeActions() -> UIView {
@@ -173,8 +309,9 @@ final class OnboardingView: UIView {
         start.setAttributedTitle(buttonTitle("Start scanning", color: Style.onPrimary), for: .normal)
         start.setImage(UIImage(named: "IconScan")?.withRenderingMode(.alwaysTemplate), for: .normal)
         start.tintColor = Style.onPrimary
-        start.imageEdgeInsets = UIEdgeInsets(top: 0, left: -4, bottom: 0, right: 4)
-        start.titleEdgeInsets = UIEdgeInsets(top: 0, left: 4, bottom: 0, right: -4)
+        var configuration = start.configuration ?? .plain()
+        configuration.imagePadding = 8
+        start.configuration = configuration
         start.addTarget(self, action: #selector(startTapped), for: .touchUpInside)
 
         let how = UIButton(type: .custom)

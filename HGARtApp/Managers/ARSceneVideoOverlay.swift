@@ -3,6 +3,7 @@ import AVFoundation
 import SceneKit
 import SpriteKit
 
+@MainActor
 class ARSceneVideoOverlay: NSObject {
     private var observers: [String: PlayerObserver] = [:]
     private var loopers: [String: AVPlayerLooper] = [:]
@@ -14,8 +15,8 @@ class ARSceneVideoOverlay: NSObject {
 
     /// Builds the remote item immediately. AVFoundation buffers only what playback needs.
     func makeStreamingItem(for target: ARTarget) -> AVPlayerItem? {
-        guard let url = URL(string: target.videoUrl), url.scheme == "https", url.host != nil else { return nil }
-        let item = AVPlayerItem(asset: AVURLAsset(url: url))
+        guard let url: URL = URL(string: target.videoUrl), url.scheme == "https", url.host != nil else { return nil }
+        let item: AVPlayerItem = AVPlayerItem(asset: AVURLAsset(url: url))
         item.preferredForwardBufferDuration = 3
         item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
         return item
@@ -38,24 +39,24 @@ class ARSceneVideoOverlay: NSObject {
             players[name] = player
             targetsByName[name] = target
         }
-        let sceneSize = CGSize(width: 1280, height: 720)
-        let scene = SKScene(size: sceneSize)
+        let sceneSize: CGSize = CGSize(width: 1280, height: 720)
+        let scene: SKScene = SKScene(size: sceneSize)
         scene.backgroundColor = .clear
         scene.scaleMode = .aspectFit
-        let node = SKVideoNode(avPlayer: player)
+        let node: SKVideoNode = SKVideoNode(avPlayer: player)
         node.yScale = -1
         node.position = CGPoint(x: sceneSize.width / 2, y: sceneSize.height / 2)
         node.size = sceneSize
         scene.addChild(node)
         videoNodes[name] = node
 
-        let panel = SKShapeNode(rectOf: CGSize(width: sceneSize.width * 0.85, height: 120), cornerRadius: 20)
+        let panel: SKShapeNode = SKShapeNode(rectOf: CGSize(width: sceneSize.width * 0.85, height: 120), cornerRadius: 20)
         panel.fillColor = UIColor.black.withAlphaComponent(0.7)
         panel.strokeColor = .clear
         panel.position = node.position
         panel.zPosition = 1
         scene.addChild(panel)
-        let label = SKLabelNode(text: "buffering…")
+        let label: SKLabelNode = SKLabelNode(text: "buffering…")
         label.fontName = "Arial"
         label.fontColor = .white
         label.fontSize = 44
@@ -64,8 +65,8 @@ class ARSceneVideoOverlay: NSObject {
         panel.addChild(label)
 
         observers[name]?.stopObserving()
-        let observer = PlayerObserver(player: player)
-        let handleState: (PlayerObserver.State) -> Void = { [weak panel, weak label] state in
+        let observer: PlayerObserver = PlayerObserver(player: player)
+        let handleState: (PlayerObserver.State) -> Void = { [weak panel = panel, weak label = label] state in
             switch state {
             case .playing:
                 panel?.isHidden = true
@@ -93,8 +94,8 @@ class ARSceneVideoOverlay: NSObject {
     @MainActor
     func prepareToPlay(_ player: AVQueuePlayer) {
         guard let name = players.first(where: { $0.value === player })?.key,
-              let target = targetsByName[name], let item = makeStreamingItem(for: target) else { return }
-        if let existing = loopers[name] {
+              let target: ARTarget = targetsByName[name], let item = makeStreamingItem(for: target) else { return }
+        if let existing: AVPlayerLooper = loopers[name] {
             guard existing.status == .failed else { return }
             existing.disableLooping()
             player.removeAllItems()

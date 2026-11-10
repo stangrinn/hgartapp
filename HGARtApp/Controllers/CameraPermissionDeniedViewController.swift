@@ -5,6 +5,7 @@
 //  Created by  Stanislav Grinshpun on 2025-09-01.
 //
 
+#if canImport(UIKit)
 import UIKit
 
 class CameraPermissionDeniedViewController: UIViewController {
@@ -72,3 +73,4 @@ class CameraPermissionDeniedViewController: UIViewController {
         }
     }
 }
+#endif
