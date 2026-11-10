@@ -6,6 +6,7 @@ final class ScanChromeView: UIView {
 
     var onInfo: (() -> Void)?
 
+    private static let iconTag = 101
     private lazy var flashButton = makeButton(icon: "IconFlash")
     private let primary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 1)
 
@@ -60,8 +61,12 @@ final class ScanChromeView: UIView {
         glass.frame = CGRect(x: 0, y: 0, width: 44, height: 44)
         button.insertSubview(glass, at: 0)
 
-        button.setImage(UIImage(named: icon)?.withRenderingMode(.alwaysTemplate), for: .normal)
-        button.tintColor = primary
+        let iconView = UIImageView(image: UIImage(named: icon)?.withRenderingMode(.alwaysTemplate))
+        iconView.tag = Self.iconTag
+        iconView.tintColor = primary
+        iconView.isUserInteractionEnabled = false
+        iconView.frame = CGRect(x: 10, y: 10, width: 24, height: 24)
+        button.addSubview(iconView)
 
         NSLayoutConstraint.activate([
             button.widthAnchor.constraint(equalToConstant: 44),
@@ -77,7 +82,7 @@ final class ScanChromeView: UIView {
     }
 
     private func updateFlashAppearance(isOn: Bool) {
-        flashButton.tintColor = isOn ? UIColor(red: 15 / 255, green: 15 / 255, blue: 17 / 255, alpha: 1) : primary
+        flashButton.viewWithTag(Self.iconTag)?.tintColor = isOn ? UIColor(red: 15 / 255, green: 15 / 255, blue: 17 / 255, alpha: 1) : primary
         flashButton.backgroundColor = isOn ? primary : .clear
         flashButton.accessibilityValue = isOn ? "On" : "Off"
     }
