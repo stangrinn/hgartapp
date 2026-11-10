@@ -12,6 +12,7 @@ class ViewController: UIViewController {
     private var launchLoader: LaunchLoaderView?
     private var launchLoaderShownAt = Date()
     private var onboarding: OnboardingView?
+    private var howItWorks: HowItWorksView?
     private var hasStartedScanning = false
     
     override func viewDidLoad() {
@@ -60,11 +61,25 @@ class ViewController: UIViewController {
     }
 
     private func presentHowItWorks() {
-        let alert = UIAlertController(title: "How it works",
-                                      message: "Point your camera at a Helena Grinshpun painting. Hold steady until the artwork is recognised and it comes to life.",
-                                      preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .default))
-        present(alert, animated: true)
+        guard howItWorks == nil else { return }
+
+        let sheet = HowItWorksView(frame: view.bounds)
+        sheet.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        sheet.layer.zPosition = 1000
+        sheet.onClose = { [weak self] in self?.dismissHowItWorks() }
+        sheet.onStartScanning = { [weak self] in
+            self?.dismissHowItWorks()
+            self?.startScanning()
+        }
+        sheet.alpha = 0
+        view.addSubview(sheet)
+        UIView.animate(withDuration: 0.25) { sheet.alpha = 1 }
+        howItWorks = sheet
+    }
+
+    private func dismissHowItWorks() {
+        howItWorks?.dismiss()
+        howItWorks = nil
     }
 
     private func showLaunchLoader() {

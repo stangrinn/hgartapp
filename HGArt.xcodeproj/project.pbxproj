@@ -91,6 +91,7 @@
 				UI/Assets/fonts/Orbitron.ttf,
 				UI/Components/ARVideoControls.swift,
 				UI/Components/ARVideoPreloader.swift,
+				UI/Components/HowItWorksView.swift,
 				UI/Components/LaunchLoaderView.swift,
 				UI/Components/OnboardingView.swift,
 				UI/Components/PaddedLabelText.swift,
