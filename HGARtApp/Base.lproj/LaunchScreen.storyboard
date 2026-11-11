@@ -25,10 +25,6 @@
                                 <rect key="frame" x="136.5" y="477.66666666666669" width="120" height="3"/>
                                 <color key="backgroundColor" white="1" alpha="0.29999999999999999" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
                             </view>
-                            <view userInteractionEnabled="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="fl1-04-ddd">
-                                <rect key="frame" x="136.5" y="477.66666666666669" width="54" height="3"/>
-                                <color key="backgroundColor" red="0.96862745098039216" green="0.96862745098039216" blue="0.96078431372549022" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-                            </view>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="6Tk-OE-BBY"/>
                         <color key="backgroundColor" red="0.058823529411764705" green="0.058823529411764705" blue="0.062745098039215685" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
@@ -41,10 +37,6 @@
                             <constraint firstItem="tr1-03-ccc" firstAttribute="top" secondItem="Ze5-6b-2t3" secondAttribute="centerY" constant="51.666666666666686" id="c06"/>
                             <constraint firstItem="tr1-03-ccc" firstAttribute="width" constant="120" id="c07"/>
                             <constraint firstItem="tr1-03-ccc" firstAttribute="height" constant="3" id="c08"/>
-                            <constraint firstItem="fl1-04-ddd" firstAttribute="leading" secondItem="tr1-03-ccc" secondAttribute="leading" id="c09"/>
-                            <constraint firstItem="fl1-04-ddd" firstAttribute="top" secondItem="tr1-03-ccc" secondAttribute="top" id="c10"/>
-                            <constraint firstItem="fl1-04-ddd" firstAttribute="width" constant="54" id="c11"/>
-                            <constraint firstItem="fl1-04-ddd" firstAttribute="height" constant="3" id="c12"/>
                         </constraints>
                     </view>
                 </viewController>

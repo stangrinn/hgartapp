@@ -5,29 +5,33 @@ import ReplayKit
 
 class ViewController: UIViewController {
 
-    private var arSceneManager: ARSceneManager!
-    private var arCoreManager: ARSceneCoreManager!
-    private var sceneView: ARSCNView!
+    private var arSceneManager: ARSceneManager?
+    private var arCoreManager: ARSceneCoreManager?
+    private var sceneView: ARSCNView?
+    private var loadedTargets: [ARTarget] = []
     private var launchLoader: LaunchLoaderView?
     private var launchLoaderShownAt: Date = Date()
     private var onboarding: OnboardingView?
     private var howItWorks: HowItWorksView?
+    private var infoMenu: InfoMenuView?
     private var hasStartedScanning: Bool = false
+    private var isReplayingIntro: Bool = false
+    private var isTargetsLoading: Bool = false
+    private var pipelineProgress: Float = 0.0
     private static let onboardingCollapsedKey: String = "onboardingCollapsed"
     
     override func viewDidLoad() {
         super.viewDidLoad()
-        setupSceneView()
 
-        if UserDefaults.standard.bool(forKey: Self.onboardingCollapsedKey) {
-            startScanning()
-        } else {
-            showOnboarding()
-        }
+        showLaunchLoader()
+        launchLoader?.setProgress(0.0, animated: false)
+
         NotificationCenter.default.addObserver(self, selector: #selector(pauseExperience),
             name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resumeExperience),
             name: UIApplication.didBecomeActiveNotification, object: nil)
+
+        startInitializationPipeline()
     }
     
     override func viewDidAppear(_ animated: Bool) {
@@ -37,33 +41,124 @@ class ViewController: UIViewController {
     }
 
     private func showOnboarding() {
+        guard onboarding == nil else { return }
+
         let onboarding = OnboardingView(frame: view.bounds)
         onboarding.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         onboarding.layer.zPosition = 998
-        onboarding.onStartScanning = { [weak self] in self?.startScanning() }
+        onboarding.onStartScanning = { [weak self] in self?.requestStartScanningFromOnboarding() }
         onboarding.onHowItWorks = { [weak self] in self?.presentHowItWorks() }
-        onboarding.onCollapse = {
+        onboarding.onCollapse = { [weak self] in
             UserDefaults.standard.set(true, forKey: ViewController.onboardingCollapsedKey)
+            if self?.isReplayingIntro == true {
+                self?.finishReplayingIntro()
+            } else {
+                self?.requestStartScanningFromOnboarding()
+            }
         }
         view.addSubview(onboarding)
         self.onboarding = onboarding
     }
 
+    private func requestStartScanningFromOnboarding() {
+        if isReplayingIntro {
+            finishReplayingIntro()
+            return
+        }
+
+        startScanning()
+    }
+
+    private func updatePipelineProgress(_ progress: Float, animated: Bool = true) {
+        pipelineProgress = progress
+        launchLoader?.setProgress(progress, animated: animated)
+    }
+
+    private func startInitializationPipeline() {
+        isTargetsLoading = true
+        updatePipelineProgress(0.0, animated: false)
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+
+            self.updatePipelineProgress(0.08)
+
+            self.setupSceneView()
+            if let sceneView = self.sceneView {
+                self.arCoreManager = ARSceneCoreManager(sceneView: sceneView)
+            }
+
+            self.updatePipelineProgress(0.18)
+
+            self.loadTargets()
+        }
+    }
+
+    private func replayIntro() {
+        guard onboarding == nil else { return }
+
+        isReplayingIntro = true
+        pauseExperience()
+        showOnboarding()
+    }
+
+    private func finishReplayingIntro() {
+        isReplayingIntro = false
+        onboarding?.dismiss()
+        onboarding = nil
+        resumeExperience()
+    }
+
     private func startScanning() {
+        if isReplayingIntro {
+            finishReplayingIntro()
+            return
+        }
+
         guard !hasStartedScanning else { return }
 
         hasStartedScanning = true
         onboarding?.dismiss()
         onboarding = nil
-        showLaunchLoader()
-        setupManagers()
         showScanChrome()
+        setupManagers()
     }
 
     private func showScanChrome() {
         let chrome = ScanChromeView(frame: view.bounds)
-        chrome.onInfo = { [weak self] in self?.presentHowItWorks() }
+        chrome.onInfo = { [weak self] in self?.presentInfoMenu() }
         view.addSubview(chrome)
+    }
+
+    private func presentInfoMenu() {
+        guard infoMenu == nil else { return }
+
+        let menu = InfoMenuView(frame: view.bounds)
+        menu.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        menu.layer.zPosition = 1000
+        menu.onClose = { [weak self] in self?.dismissInfoMenu() }
+        menu.onHowItWorks = { [weak self] in
+            self?.dismissInfoMenu()
+            self?.presentHowItWorks()
+        }
+        menu.onReplayIntro = { [weak self] in
+            self?.dismissInfoMenu()
+            self?.replayIntro()
+        }
+        menu.onAutoplaySoundChanged = { [weak self] _ in self?.arSceneManager?.applyAutoplaySound() }
+        menu.onAbout = { [weak self] in
+            self?.dismissInfoMenu()
+            UIApplication.shared.open(AppSettings.websiteURL)
+        }
+        menu.alpha = 0
+        view.addSubview(menu)
+        UIView.animate(withDuration: 0.25) { menu.alpha = 1 }
+        infoMenu = menu
+    }
+
+    private func dismissInfoMenu() {
+        infoMenu?.dismiss()
+        infoMenu = nil
     }
 
     private func presentHowItWorks() {
@@ -89,6 +184,8 @@ class ViewController: UIViewController {
     }
 
     private func showLaunchLoader() {
+        guard launchLoader == nil else { return }
+
         launchLoaderShownAt = Date()
         let loader = LaunchLoaderView(frame: view.bounds)
         loader.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -103,60 +200,69 @@ class ViewController: UIViewController {
     }
     
     private func setupSceneView() {
-        
-        sceneView = ARSCNView(frame: view.frame)
-        
-        view.addSubview(sceneView)
-        
-        sceneView.scene = SCNScene()
-        
-        sceneView.antialiasingMode = .multisampling4X
-        
-        sceneView.preferredFramesPerSecond = 60
+        guard sceneView == nil else { return }
+
+        let scene = ARSCNView(frame: view.bounds)
+        scene.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.insertSubview(scene, at: 0)
+        scene.scene = SCNScene()
+        scene.antialiasingMode = .multisampling4X
+        scene.preferredFramesPerSecond = 60
+        self.sceneView = scene
     }
     
     private func setupManagers() {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
        
         if status == .denied || status == .restricted {
-            hideLaunchLoader()
             return
         } else if status == .notDetermined {
-            
             AVCaptureDevice.requestAccess(for: .video) { granted in
                 DispatchQueue.main.async {
-                    if !granted {
-                        self.hideLaunchLoader()
-                    } else {
+                    if granted {
                         self.setupManagers()
                     }
                 }
             }
             return
         } else {
-            
-            arSceneManager = ARSceneManager(view: view) // set scene
-            
-            sceneView.delegate = arSceneManager
-            
-            arCoreManager = ARSceneCoreManager(sceneView: sceneView)
-            
-            loadTargets()
-            
+            if arSceneManager == nil {
+                arSceneManager = ARSceneManager(view: view)
+                sceneView?.delegate = arSceneManager
+            }
+            arSceneManager?.setTargets(loadedTargets)
+            arCoreManager?.startARSession()
+            if UIApplication.shared.applicationState != .active || view.window == nil {
+                pauseExperience()
+            }
         }
     }
     
     private func loadTargets() {
-        arCoreManager.loadTargetsAndStartARSession { [weak self] result in
-            self?.hideLaunchLoader()
+        arCoreManager?.loadTargets(progress: { [weak self] targetRatio in
+            guard let self else { return }
+            let progress = 0.18 + (targetRatio * 0.72)
+            self.updatePipelineProgress(progress)
+        }) { [weak self] result in
+            guard let self else { return }
+            self.isTargetsLoading = false
+
             switch result {
             case .success(let loadedTargets):
-                self?.arSceneManager.setTargets(loadedTargets)
-                if UIApplication.shared.applicationState != .active || self?.view.window == nil {
-                    self?.pauseExperience()
+                self.loadedTargets = loadedTargets
+                self.updatePipelineProgress(0.95)
+
+                self.updatePipelineProgress(1.0)
+                self.hideLaunchLoader()
+
+                if UserDefaults.standard.bool(forKey: Self.onboardingCollapsedKey) {
+                    self.startScanning()
+                } else {
+                    self.showOnboarding()
                 }
             case .failure:
-                self?.presentTargetsLoadingFailure()
+                self.hideLaunchLoader()
+                self.presentTargetsLoadingFailure()
             }
         }
     }
@@ -168,6 +274,8 @@ class ViewController: UIViewController {
                                       message: "Check your internet connection and try again.",
                                       preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Retry", style: .default) { [weak self] _ in
+            self?.showLaunchLoader()
+            self?.updatePipelineProgress(0.18, animated: false)
             self?.loadTargets()
         })
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
@@ -188,7 +296,7 @@ class ViewController: UIViewController {
         guard isViewLoaded, view.window != nil, UIApplication.shared.applicationState == .active else { return }
         arSceneManager?.setExperienceActive(true)
         if let configuration = sceneView?.session.configuration {
-            sceneView.session.run(configuration)
+            sceneView?.session.run(configuration)
         }
     }
 

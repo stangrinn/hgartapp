@@ -1,6 +1,6 @@
 import UIKit
 
-/// Full-screen launch loader: brand mark, wordmark and an indeterminate progress bar.
+/// Full-screen launch loader: brand mark, wordmark and a determinate progress bar.
 final class LaunchLoaderView: UIView {
 
     private enum Style {
@@ -9,11 +9,12 @@ final class LaunchLoaderView: UIView {
         static let track = UIColor(white: 1, alpha: 0.3)
         static let markSize = CGSize(width: 75.245, height: 34.876)
         static let barSize = CGSize(width: 120, height: 3)
-        static let barFillWidth: CGFloat = 54
     }
 
     private let fillLayer = CALayer()
     private let barContainer = UIView()
+    private var percentLabel: UILabel?
+    private(set) var currentProgress: Float = 0.0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -51,10 +52,16 @@ final class LaunchLoaderView: UIView {
 
         fillLayer.backgroundColor = Style.primary.cgColor
         fillLayer.cornerRadius = Style.barSize.height / 2
-        fillLayer.frame = CGRect(x: 0, y: 0, width: Style.barFillWidth, height: Style.barSize.height)
+        fillLayer.frame = CGRect(x: 0, y: 0, width: 0, height: Style.barSize.height)
         barContainer.layer.addSublayer(fillLayer)
 
-        [logo, overline, barContainer].forEach(addSubview)
+        let percent = makeLabel(text: "0%", size: 9, kern: 1.5)
+        percent.translatesAutoresizingMaskIntoConstraints = false
+        percent.textColor = UIColor(white: 1, alpha: 0.45)
+        percent.textAlignment = .center
+        percentLabel = percent
+
+        [logo, overline, barContainer, percent].forEach(addSubview)
 
         // Offsets from the vertical centre mirror LaunchScreen.storyboard, so there is no jump on handover.
         NSLayoutConstraint.activate([
@@ -68,11 +75,10 @@ final class LaunchLoaderView: UIView {
             barContainer.widthAnchor.constraint(equalToConstant: Style.barSize.width),
             barContainer.heightAnchor.constraint(equalToConstant: Style.barSize.height),
             barContainer.centerXAnchor.constraint(equalTo: centerXAnchor),
-            barContainer.topAnchor.constraint(equalTo: centerYAnchor, constant: 51.667)
+            barContainer.topAnchor.constraint(equalTo: centerYAnchor, constant: 51.667),
+            percent.centerXAnchor.constraint(equalTo: centerXAnchor),
+            percent.topAnchor.constraint(equalTo: barContainer.bottomAnchor, constant: 10)
         ])
-
-        NotificationCenter.default.addObserver(self, selector: #selector(startAnimating),
-                                               name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
     private func makeLabel(text: String, size: CGFloat, kern: CGFloat) -> UILabel {
@@ -91,34 +97,44 @@ final class LaunchLoaderView: UIView {
         return label
     }
 
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        if window != nil { startAnimating() }
+    func setProgress(_ progress: Float, animated: Bool = true) {
+        let clamped = max(0.0, min(1.0, progress))
+        currentProgress = clamped
+        let targetWidth = Style.barSize.width * CGFloat(clamped)
+
+        if animated {
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(0.2)
+            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+            fillLayer.frame = CGRect(x: 0, y: 0, width: targetWidth, height: Style.barSize.height)
+            CATransaction.commit()
+        } else {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            fillLayer.frame = CGRect(x: 0, y: 0, width: targetWidth, height: Style.barSize.height)
+            CATransaction.commit()
+        }
+
+        let percent = Int(round(clamped * 100))
+        percentLabel?.attributedText = NSAttributedString(
+            string: "\(percent)%",
+            attributes: [
+                .font: UIFont(name: "Orbitron-Regular", size: 9)
+                    ?? UIFont(name: "Orbitron", size: 9)
+                    ?? UIFont.systemFont(ofSize: 9),
+                .foregroundColor: UIColor(white: 1, alpha: 0.45),
+                .kern: 1.5
+            ]
+        )
     }
 
-    @objc private func startAnimating() {
-        guard window != nil else { return }
-
-        fillLayer.removeAnimation(forKey: "slide")
-
-        let slide = CABasicAnimation(keyPath: "position.x")
-        slide.fromValue = -Style.barFillWidth / 2
-        slide.toValue = Style.barSize.width + Style.barFillWidth / 2
-        slide.duration = 1.2
-        slide.repeatCount = .infinity
-        slide.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        fillLayer.add(slide, forKey: "slide")
-    }
-
-    func dismiss(minimumVisibleSince start: Date, minimumDuration: TimeInterval = 0.8) {
+    func dismiss(minimumVisibleSince start: Date, minimumDuration: TimeInterval = 0.3) {
         let delay = max(0, minimumDuration - Date().timeIntervalSince(start))
 
-        UIView.animate(withDuration: 0.3, delay: delay, options: [], animations: {
+        UIView.animate(withDuration: 0.25, delay: delay, options: [.curveEaseInOut], animations: {
             self.alpha = 0
         }, completion: { _ in
             self.removeFromSuperview()
         })
     }
-
-    deinit { NotificationCenter.default.removeObserver(self) }
 }
