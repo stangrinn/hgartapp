@@ -25,36 +25,48 @@ private extension Bundle {
 
 class ARSceneCoreManager: NSObject {
 
+    private static let remoteConfigURL: URL = URL(string: "https://dev.helenagrinshpun.art/ar-config.json")!
+
     private var targets: [ARTarget] = []
     private var referenceImages: Set<ARReferenceImage> = []
-    private let referenceImagesQueue = DispatchQueue(label: "ARSceneCoreManager.referenceImages")
+    private let referenceImagesQueue: DispatchQueue = DispatchQueue(label: "ARSceneCoreManager.referenceImages")
+    private let decodeQueue: DispatchQueue = DispatchQueue(label: "ARSceneCoreManager.decode", qos: .userInitiated)
+    // Full-size previews are ~18 MB decoded each; ARKit does not need that resolution.
+    private static let maxReferencePixelSize: Int = 1024
     private let sceneView: ARSCNView
+    private let urlSession: URLSession
     
-    private let fileManager = FileManager.default
+    private let fileManager: FileManager = FileManager.default
     private lazy var cacheDirectory: URL = {
-        let paths = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)
-        let cacheDir = paths[0].appendingPathComponent("ARImages", isDirectory: true)
+        let paths: [URL] = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)
+        let cacheDir: URL = paths[0].appendingPathComponent("ARImages", isDirectory: true)
         try? fileManager.createDirectory(at: cacheDir, withIntermediateDirectories: true)
         return cacheDir
+    }()
+
+    private lazy var cachedConfigURL: URL = {
+        let paths: [URL] = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)
+        return paths[0].appendingPathComponent("ar-config.json")
     }()
         
     // Keyed by the image URL: Vendure issues a new URL when an asset is replaced.
     private func cachedImagePath(for imageUrl: String) -> URL {
-        let digest = SHA256.hash(data: Data(imageUrl.utf8)).map { String(format: "%02x", $0) }.joined()
+        let digest: String = SHA256.hash(data: Data(imageUrl.utf8)).map { String(format: "%02x", $0) }.joined()
         return cacheDirectory.appendingPathComponent("\(digest).img")
     }
 
     private func purgeStaleCache(keeping targets: [ARTarget]) {
-        let keep = Set(targets.map { cachedImagePath(for: $0.imageUrl).lastPathComponent })
-        let files = (try? fileManager.contentsOfDirectory(atPath: cacheDirectory.path)) ?? []
+        let keep: Set<String> = Set(targets.map { cachedImagePath(for: $0.imageUrl).lastPathComponent })
+        let files: [String] = (try? fileManager.contentsOfDirectory(atPath: cacheDirectory.path)) ?? []
 
-        for file in files where !keep.contains(file) {
+        for file: String in files where !keep.contains(file) {
             try? fileManager.removeItem(at: cacheDirectory.appendingPathComponent(file))
         }
     }
     
-    init(sceneView: ARSCNView) {
+    init(sceneView: ARSCNView, urlSession: URLSession = .shared) {
         self.sceneView = sceneView
+        self.urlSession = urlSession
     }
 
     private func addReferenceImage(_ cgImage: CGImage, for target: ARTarget) {
@@ -62,111 +74,222 @@ class ARSceneCoreManager: NSObject {
         arImage.name = target.name
         referenceImagesQueue.sync { _ = referenceImages.insert(arImage) }
     }
-    
+
+    private func downsampledImage(at url: URL) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: Self.maxReferencePixelSize
+        ]
+
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    private func decodeTargets(from data: Data) -> [ARTarget]? {
+        guard let decoded: ARTargetsConfig = try? JSONDecoder().decode(ARTargetsConfig.self, from: data) else {
+            return nil
+        }
+
+        return decoded.targets
+    }
+
+    private func fetchTargetsConfig(completion: @escaping (Result<[ARTarget], ARTargetsError>) -> Void) {
+        let request: URLRequest = URLRequest(
+            url: Self.remoteConfigURL,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: 8
+        )
+
+        urlSession.dataTask(with: request) { [weak self] data, response, _ in
+            guard let self: ARSceneCoreManager else { return }
+
+            if let data,
+               let httpResponse = response as? HTTPURLResponse,
+               (200...299).contains(httpResponse.statusCode),
+               let remoteTargets = self.decodeTargets(from: data),
+               !remoteTargets.isEmpty {
+                try? data.write(to: self.cachedConfigURL, options: .atomic)
+                completion(.success(remoteTargets))
+                return
+            }
+
+            if let cachedData = try? Data(contentsOf: self.cachedConfigURL),
+               let cachedTargets = self.decodeTargets(from: cachedData),
+               !cachedTargets.isEmpty {
+                completion(.success(cachedTargets))
+                return
+            }
+
+            guard let bundleURL = Bundle.main.url(forResource: "ar-config", withExtension: "json") else {
+                completion(.failure(.configMissing))
+                return
+            }
+
+            guard let bundleData = try? Data(contentsOf: bundleURL),
+                  let bundleTargets = self.decodeTargets(from: bundleData) else {
+                completion(.failure(.configInvalid))
+                return
+            }
+
+            completion(.success(bundleTargets))
+        }.resume()
+    }
+
+    /**
+        Loads the targets from the remote config (with cache/bundle fallback) and prepares reference images.
+        - progress: Called on the main queue with a value from 0.0 to 1.0 as reference images finish loading.
+        - completion: Called on the main queue with the loaded targets, or an error when no target can be tracked.
+    */
+    func loadTargets(
+        progress: ((Float) -> Void)? = nil,
+        completion: @escaping (Result<[ARTarget], ARTargetsError>) -> Void
+    ) {
+        fetchTargetsConfig { [weak self] configResult in
+            guard let self else { return }
+
+            switch configResult {
+            case .failure(let error):
+                DispatchQueue.main.async {
+                    completion(.failure(error))
+                }
+            case .success(let loadedTargets):
+                self.targets = loadedTargets
+                self.purgeStaleCache(keeping: loadedTargets)
+
+                guard !loadedTargets.isEmpty else {
+                    DispatchQueue.main.async {
+                        completion(.failure(.noTargetsLoaded))
+                    }
+                    return
+                }
+
+                let group = DispatchGroup()
+                self.referenceImagesQueue.sync { self.referenceImages.removeAll() }
+
+                let totalCount = loadedTargets.count
+                var completedCount = 0
+                let countLock = NSLock()
+
+                let reportProgress = {
+                    countLock.lock()
+                    completedCount += 1
+                    let count = completedCount
+                    countLock.unlock()
+
+                    DispatchQueue.main.async {
+                        let ratio = Float(count) / Float(totalCount)
+                        progress?(ratio)
+                    }
+                }
+
+                for target in loadedTargets {
+                    guard let imageUrl = URL(string: target.imageUrl) else {
+                        print("ARSessionManager: Invalid image URL for target: \(target.name)")
+                        reportProgress()
+                        continue
+                    }
+
+                    group.enter()
+
+                    let cachedPath = self.cachedImagePath(for: target.imageUrl)
+
+                    if self.fileManager.fileExists(atPath: cachedPath.path) {
+                        self.decodeQueue.async {
+                            autoreleasepool {
+                                if let cgImage = self.downsampledImage(at: cachedPath) {
+                                    self.addReferenceImage(cgImage, for: target)
+                                }
+                            }
+
+                            reportProgress()
+                            group.leave()
+                        }
+                        continue
+                    }
+
+                    #if DEBUG
+                        let effectiveImageURL = self.urlByAddingBuster(imageUrl.absoluteString) ?? imageUrl
+                    #else
+                        let effectiveImageURL = imageUrl
+                    #endif
+
+                    let imageRequest = URLRequest(url: effectiveImageURL)
+
+                    self.urlSession.downloadTask(with: imageRequest) { [weak self] tempURL, _, error in
+                        guard let self else {
+                            reportProgress()
+                            group.leave()
+                            return
+                        }
+
+                        if let error = error {
+                            print("ARSessionManager: Failed to load image for target \(target.name): \(error.localizedDescription)")
+                        }
+
+                        // The temp file is removed when this handler returns, so move it before decoding.
+                        var storedURL: URL?
+
+                        if let tempURL {
+                            try? self.fileManager.removeItem(at: cachedPath)
+                            storedURL = (try? self.fileManager.moveItem(at: tempURL, to: cachedPath)) != nil ? cachedPath : nil
+                        }
+
+                        self.decodeQueue.async {
+                            autoreleasepool {
+                                if let storedURL, let cgImage = self.downsampledImage(at: storedURL) {
+                                    self.addReferenceImage(cgImage, for: target)
+                                } else {
+                                    print("ARSessionManager: Failed to create image for target \(target.name)")
+                                    try? self.fileManager.removeItem(at: cachedPath)
+                                }
+                            }
+
+                            reportProgress()
+                            group.leave()
+                        }
+                    }.resume()
+                }
+
+                group.notify(queue: .main) {
+                    let images = self.referenceImagesQueue.sync { self.referenceImages }
+
+                    guard !images.isEmpty else {
+                        completion(.failure(.noTargetsLoaded))
+                        return
+                    }
+
+                    completion(.success(self.targets))
+                }
+            }
+        }
+    }
+
+    func startARSession() {
+        let images = referenceImagesQueue.sync { referenceImages }
+        guard !images.isEmpty else { return }
+
+        let configuration = ARImageTrackingConfiguration()
+        configuration.trackingImages = images
+        configuration.maximumNumberOfTrackedImages = images.count
+        sceneView.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
+    }
+
     /**
         Loads the targets from the config file and starts the session.
         - completion: Called on the main queue with the loaded targets, or an error when no target can be tracked.
     */
-    func loadTargetsAndStartARSession(completion: @escaping (Result<[ARTarget], ARTargetsError>) -> Void) {
-        
-        // Load config.json from the application bundle
-        guard let url = Bundle.main.url(forResource: "ar-config", withExtension: "json") else {
-            print("ARSessionManager: config.json not found in app bundle")
-            completion(.failure(.configMissing))
-            return
-        }
-        
-        do {
-            let data = try Data(contentsOf: url)
-            
-            let decoded = try JSONDecoder().decode([String: [ARTarget]].self, from: data)
-            
-            self.targets = decoded["targets"] ?? []
-            
-            purgeStaleCache(keeping: self.targets)
-            
-            let group = DispatchGroup()
-            
-            referenceImagesQueue.sync { referenceImages.removeAll() }
-            
-            for target in self.targets {
-                
-                guard let imageUrl = URL(string: target.imageUrl) else {
-                    print("ARSessionManager: Invalid image URL for target: \(target.name)")
-                    continue
-                }
-                
-                group.enter()
-                
-                let cachedPath = cachedImagePath(for: target.imageUrl)
-                            
-                // Check local cache
-                if fileManager.fileExists(atPath: cachedPath.path),
-                            let cachedImage = UIImage(contentsOfFile: cachedPath.path),
-                            let cgImage = cachedImage.cgImage {
-                                
-                    addReferenceImage(cgImage, for: target)
-
-                    group.leave()
-                    continue
-                }
-                
-                // Use cache-buster only in DEBUG builds to avoid unnecessary reloads in production
-                #if DEBUG
-                    let effectiveImageURL = self.urlByAddingBuster(imageUrl.absoluteString) ?? imageUrl
-                #else
-                    let effectiveImageURL = imageUrl
-                #endif
-                
-                let imageRequest = URLRequest(url: effectiveImageURL)
-                
-                URLSession.shared.dataTask(with: imageRequest) { [self] imageData, response, error in
-                    
-                    defer { group.leave() }
-                    
-                    if let error = error {
-                        print("ARSessionManager: Failed to load image for target \(target.name): \(error.localizedDescription)")
-                        return
-                    }
-                    
-                    guard let imageData = imageData,
-                          let uiImage = UIImage(data: imageData),
-                          let cgImage = uiImage.cgImage else {
-                            
-                        print("ARSessionManager: Failed to create image for target \(target.name)")
-                            
-                        return
-                    }
-                    
-                    addReferenceImage(cgImage, for: target)
-                    
-                    try? imageData.write(to: cachedPath, options: .atomic)
-                }.resume()
+    func loadTargetsAndStartARSession(
+        progress: ((Float) -> Void)? = nil,
+        completion: @escaping (Result<[ARTarget], ARTargetsError>) -> Void
+    ) {
+        loadTargets(progress: progress) { [weak self] result in
+            if case .success = result {
+                self?.startARSession()
             }
-            
-            group.notify(queue: .main) {
-                
-                let images = self.referenceImagesQueue.sync { self.referenceImages }
-                
-                guard !images.isEmpty else {
-                    completion(.failure(.noTargetsLoaded))
-                    return
-                }
-                
-                let configuration = ARImageTrackingConfiguration()
-                
-                configuration.trackingImages = images
-                
-                configuration.maximumNumberOfTrackedImages = images.count
-                
-                self.sceneView.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
-                
-                completion(.success(self.targets))
-            }
-            
-        } catch {
-            print("ARSessionManager: Failed to read bundled config: \(error.localizedDescription)")
-            completion(.failure(.configInvalid))
+            completion(result)
         }
     }
     
