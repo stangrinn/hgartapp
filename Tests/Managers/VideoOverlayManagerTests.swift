@@ -3,6 +3,7 @@ import AVFoundation
 @testable import HGArt
 
 final class VideoOverlayManagerTests: XCTestCase {
+    @MainActor
     func testStreamingItemUsesRemoteURLWithoutLocalFile() throws {
         let url = "https://example.com/artwork.mp4?version=2"
         let target = ARTarget(name: "artwork", imageUrl: "https://example.com/image.png", videoUrl: url, physicalWidth: 0.42)
@@ -13,6 +14,7 @@ final class VideoOverlayManagerTests: XCTestCase {
         XCTAssertFalse(item.canUseNetworkResourcesForLiveStreamingWhilePaused)
     }
 
+    @MainActor
     func testInvalidAndLocalVideoSourcesAreRejected() {
         for url in ["not a URL", "file:///tmp/video.mp4", "http://example.com/video.mp4", "https:///video.mp4"] {
             let target = ARTarget(name: "artwork", imageUrl: "https://example.com/image.png", videoUrl: url, physicalWidth: 0.42)
