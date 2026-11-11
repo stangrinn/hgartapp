@@ -44,6 +44,11 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
         }
     }
 
+    @MainActor
+    func applyAutoplaySound() {
+        videoManager.applyAutoplaySound()
+    }
+
     func setTargets(_ targets: [ARTarget]) {
         print("ARSceneManager: setTargets with count: \(targets.count)")
         

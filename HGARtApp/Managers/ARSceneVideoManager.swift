@@ -87,7 +87,7 @@ class ARSceneVideoManager {
             return false
         }
         playersByAnchor[anchorID] = player
-        player.isMuted = isMuted ?? true
+        player.isMuted = isMuted ?? !AppSettings.autoplaySound
         if isTracking(anchorID) {
             controls.updateMuteIcon(isMuted: player.isMuted)
             startVideo(for: anchorID)
@@ -159,6 +159,15 @@ class ARSceneVideoManager {
         
     }
     
+    @MainActor
+    func applyAutoplaySound() {
+        let muted = !AppSettings.autoplaySound
+
+        isMuted = muted
+        playersByAnchor.values.forEach { $0.isMuted = muted }
+        controls.updateMuteIcon(isMuted: muted)
+    }
+
     @objc private func toggleMute() {
         guard let currentAnchorID = currentAnchorID, let player = playersByAnchor[currentAnchorID] else { return }
         
