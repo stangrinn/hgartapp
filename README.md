@@ -6,9 +6,9 @@ The app recognizes predefined image targets and plays corresponding videos on to
 
 ## iOS streaming
 
-Videos now use the remote HTTPS URL directly through `AVURLAsset`, `AVQueuePlayer`, and `AVPlayerLooper`. There is no complete-file download or persistent video cache before playback. The player uses a short forward-buffer preference and AVFoundation's automatic stall handling. Buffering and connection failures are shown on the artwork; no download percentage is fabricated.
+Videos use `AVURLAsset`, `AVQueuePlayer`, and `AVPlayerLooper`. The first use starts streaming immediately; once playback begins, the app downloads the full MP4 in parallel to `Caches/ARVideos`. Later plays use that local copy when it is available. The cache is purgeable by iOS, so playback falls back to streaming if the file is missing. The player uses a short forward-buffer preference and AVFoundation's automatic stall handling. Buffering and connection failures are shown on the artwork; no download percentage is fabricated.
 
-Only the scene manager may start playback, after checking current image tracking and whether the experience is active. Resigning active or leaving the screen pauses playback and removes queued stream items to stop background buffering. After returning, fresh tracking recreates the loop from the remote source. Reference-image loading/cache behavior is unchanged. Video playback requires connectivity.
+Only the scene manager may start playback, after checking current image tracking and whether the experience is active. Resigning active or leaving the screen pauses playback and removes queued stream items to stop background buffering. After returning, fresh tracking recreates the loop from the local copy when cached, otherwise from the remote source. A stream already in progress is not interrupted when its download finishes. Reference-image loading/cache behavior is unchanged. Video playback requires connectivity when no cached copy is available.
 
 The bundled config now uses the same 12 unique artworks selected for Android, replacing the unavailable legacy WordPress URLs from `develop`.
 
@@ -49,20 +49,26 @@ The application follows a modular architecture with specialized managers for dif
 {
   "targets": [
     {
+      "id": "target-1",
       "name": "target1",
       "imageUrl": "https://example.com/target1.jpg",
       "videoUrl": "https://example.com/video1.mp4",
-      "physicalWidth": 0.1
+      "physicalWidth": 0.1,
+      "videoRevision": "1",
+      "enabled": true
     }
   ]
 }
 ```
 
 Each target has:
-- A unique name
+- A stable unique `id` (older configs without it use `name` as the ID)
+- A display `name`
 - URL to the reference image
 - URL to the video that will be played when the target is recognized
 - Physical width in meters of the reference image
+- Optional `videoRevision`, which should change when video content is replaced at the same URL to invalidate its cached copy
+- Optional `enabled` flag, defaulting to `true`; disabled targets are not loaded
 
 ### Usage
 

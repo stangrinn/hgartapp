@@ -12,22 +12,52 @@ class ARSceneVideoOverlay: NSObject {
     private var players: [String: AVQueuePlayer] = [:]
     private var targetsByName: [String: ARTarget] = [:]
     private var videoNodes: [String: SKVideoNode] = [:]
+    private var playbackURLsByName: [String: URL] = [:]
+    private var cacheTasks: [String: Task<Void, Never>] = [:]
 
-    /// Builds the remote item immediately. AVFoundation buffers only what playback needs.
-    func makeStreamingItem(for target: ARTarget) -> AVPlayerItem? {
-        guard let url: URL = URL(string: target.videoUrl), url.scheme == "https", url.host != nil else { return nil }
+    var onStateChange: ((PlayerObserver.State) -> Void)?
+
+    private func playbackURL(for target: ARTarget) -> URL? {
+        guard let remoteURL = URL(string: target.videoUrl),
+              remoteURL.scheme == "https", remoteURL.host != nil else {
+            return nil
+        }
+
+        return ARVideoCache.cachedURL(for: remoteURL, revision: target.videoRevision) ?? remoteURL
+    }
+
+    private func makePlaybackItem(for url: URL) -> AVPlayerItem {
         let item: AVPlayerItem = AVPlayerItem(asset: AVURLAsset(url: url))
         item.preferredForwardBufferDuration = 3
         item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
         return item
     }
 
+    private func cacheVideoAfterPlaybackStarts(for target: ARTarget, name: String) {
+        guard let remoteURL = URL(string: target.videoUrl),
+              remoteURL.scheme == "https", remoteURL.host != nil,
+              ARVideoCache.cachedURL(for: remoteURL, revision: target.videoRevision) == nil,
+              cacheTasks[name] == nil else {
+            return
+        }
+
+        cacheTasks[name] = Task { [weak self] in
+            defer { self?.cacheTasks.removeValue(forKey: name) }
+
+            do {
+                try await ARVideoCache.download(remoteURL, revision: target.videoRevision)
+            } catch {
+                NSLog("Unable to cache AR video for %@: %@", name, error.localizedDescription)
+            }
+        }
+    }
+
     @MainActor
     func createMainOverlayAsync(for imageAnchor: ARImageAnchor, targets: [ARTarget],
                                 parentNode: SCNNode) async -> AVQueuePlayer? {
         guard let name = imageAnchor.referenceImage.name,
-              let target = targets.first(where: { $0.name == name }),
-              let item = makeStreamingItem(for: target),
+              let target = targets.first(where: { $0.id == name }),
+              let playbackURL = playbackURL(for: target),
               let plane = parentNode.childNodes.first?.geometry as? SCNPlane else { return nil }
         let player: AVQueuePlayer
         if let existing = players[name] {
@@ -35,11 +65,12 @@ class ARSceneVideoOverlay: NSObject {
         } else {
             player = AVQueuePlayer()
             player.automaticallyWaitsToMinimizeStalling = true
-            installLoop(name: name, player: player, item: item)
+            installLoop(name: name, player: player, item: makePlaybackItem(for: playbackURL), playbackURL: playbackURL)
             players[name] = player
-            targetsByName[name] = target
         }
-        let sceneSize: CGSize = CGSize(width: 1280, height: 720)
+        targetsByName[name] = target
+        // The scene matches the plane's aspect so the card is not stretched.
+        let sceneSize: CGSize = CGSize(width: 1080, height: 1080 * plane.height / plane.width)
         let scene: SKScene = SKScene(size: sceneSize)
         scene.backgroundColor = .clear
         scene.scaleMode = .aspectFit
@@ -50,40 +81,35 @@ class ARSceneVideoOverlay: NSObject {
         scene.addChild(node)
         videoNodes[name] = node
 
-        let panel: SKShapeNode = SKShapeNode(rectOf: CGSize(width: sceneSize.width * 0.85, height: 120), cornerRadius: 20)
-        panel.fillColor = UIColor.black.withAlphaComponent(0.7)
-        panel.strokeColor = .clear
-        panel.position = node.position
-        panel.zPosition = 1
-        scene.addChild(panel)
-        let label: SKLabelNode = SKLabelNode(text: "buffering…")
-        label.fontName = "Arial"
-        label.fontColor = .white
-        label.fontSize = 44
-        label.verticalAlignmentMode = .center
-        label.yScale = -1
-        panel.addChild(label)
+        let card: LoadingExperienceCard = LoadingExperienceCard(sceneWidth: sceneSize.width)
+        card.position = node.position
+        card.zPosition = 1
+        scene.addChild(card)
 
         observers[name]?.stopObserving()
         let observer: PlayerObserver = PlayerObserver(player: player)
-        let handleState: (PlayerObserver.State) -> Void = { [weak panel = panel, weak label = label] state in
+        let handleState: (PlayerObserver.State) -> Void = { [weak self, weak card = card] state in
             switch state {
             case .playing:
-                panel?.isHidden = true
+                card?.setProgress(1)
+                card?.isHidden = true
+                if let self, let target = self.targetsByName[name] {
+                    self.cacheVideoAfterPlaybackStarts(for: target, name: name)
+                }
             case .buffering:
-                panel?.isHidden = false
-                label?.text = "buffering…"
-                label?.fontColor = .white
+                card?.showLoading()
+                card?.isHidden = false
             case .failed:
-                panel?.isHidden = false
-                label?.text = "connection error"
-                label?.fontColor = .red
+                card?.showFailure()
+                card?.isHidden = false
             case .paused:
                 break
             }
+            self?.onStateChange?(state)
         }
         stateHandlers[name] = handleState
         observer.stateDidChange = handleState
+        observer.bufferProgressDidChange = { [weak card = card] progress in card?.setProgress(progress) }
         observers[name] = observer
         plane.firstMaterial?.diffuse.contents = scene
         plane.firstMaterial?.diffuse.contentsTransform = SCNMatrix4Identity
@@ -94,19 +120,27 @@ class ARSceneVideoOverlay: NSObject {
     @MainActor
     func prepareToPlay(_ player: AVQueuePlayer) {
         guard let name = players.first(where: { $0.value === player })?.key,
-              let target: ARTarget = targetsByName[name], let item = makeStreamingItem(for: target) else { return }
+              let target: ARTarget = targetsByName[name],
+              let playbackURL = playbackURL(for: target) else { return }
         if let existing: AVPlayerLooper = loopers[name] {
-            guard existing.status == .failed else { return }
+            if existing.status != .failed {
+                guard playbackURLsByName[name] != playbackURL,
+                      player.timeControlStatus != .playing,
+                      player.timeControlStatus != .waitingToPlayAtSpecifiedRate else {
+                    return
+                }
+            }
             existing.disableLooping()
             player.removeAllItems()
         }
-        installLoop(name: name, player: player, item: item)
+        installLoop(name: name, player: player, item: makePlaybackItem(for: playbackURL), playbackURL: playbackURL)
     }
 
     @MainActor
-    private func installLoop(name: String, player: AVQueuePlayer, item: AVPlayerItem) {
+    private func installLoop(name: String, player: AVQueuePlayer, item: AVPlayerItem, playbackURL: URL) {
         let looper = AVPlayerLooper(player: player, templateItem: item)
         loopers[name] = looper
+        playbackURLsByName[name] = playbackURL
         // The looper may fail before inserting its first item (for example, HTTP 404).
         looperObservations[name] = looper.observe(\.status, options: [.initial, .new]) { [weak self] looper, _ in
             guard looper.status == .failed else { return }

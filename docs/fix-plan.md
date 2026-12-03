@@ -62,6 +62,10 @@ Verification (2026-11-09, read-only HTTP checks):
 
 Proposed contract for A: no changes to the streaming code itself beyond conflict resolution; additionally verify `Accept-Ranges` and faststart for all 10 videos (read-only `curl -I` checks) and record the result here.
 
+### Follow-up: cache videos after first playback
+
+Implemented 2026-12-03: this follow-up supersedes Option A's no-cache behavior. Playback still starts immediately from the HTTPS stream. Once playback starts, the full MP4 downloads in parallel to `Caches/ARVideos`, keyed by the SHA-256 digest of its source URL and `videoRevision`. Later playback preparation prefers the cached file, including after app relaunch; if iOS evicts the cache or the download fails, the app continues to stream. A running stream is not replaced mid-playback. Config targets also support stable `id` (legacy fallback: `name`) and `enabled` (default: `true`); disabled targets are not loaded.
+
 ## Appendix: target data format (needed for items 2 and 3)
 
 ### Current format (v1, implicit)
@@ -70,7 +74,7 @@ Proposed contract for A: no changes to the streaming code itself beyond conflict
 { "targets": [ { "name": "", "imageUrl": "", "videoUrl": "", "physicalWidth": 0.42 } ] }
 ```
 
-Bundled in `Resources/ar-config.json`; every catalog change needs an app release. `name` doubles as identity and cache key.
+Bundled in `Resources/ar-config.json`; every bundled catalog change needs an app release. The original v1 format used `name` as identity; current decoding falls back to `name` when `id` is absent. Image cache keys use `imageUrl`, while video cache keys use `videoUrl` and `videoRevision`.
 
 ### Proposed format (v2, backward compatible)
 

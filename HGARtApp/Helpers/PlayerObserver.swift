@@ -6,6 +6,9 @@ class PlayerObserver: NSObject {
     enum State { case buffering, playing, paused, failed }
     let player: AVPlayer
     var stateDidChange: ((State) -> Void)?
+    /// Buffered seconds ahead of the playhead relative to the forward-buffer target, 0...1.
+    var bufferProgressDidChange: ((Double) -> Void)?
+    private var loadedObservation: NSKeyValueObservation?
     private var observations: [NSKeyValueObservation] = []
     private var itemObservation: NSKeyValueObservation?
     private var failureToken: NSObjectProtocol?
@@ -39,6 +42,18 @@ class PlayerObserver: NSObject {
         item?.preferredForwardBufferDuration = 3
         item?.canUseNetworkResourcesForLiveStreamingWhilePaused = false
         itemObservation = item?.observe(\.status, options: [.initial, .new]) { [weak self] _, _ in self?.publish() }
+        loadedObservation?.invalidate()
+        loadedObservation = item?.observe(\.loadedTimeRanges, options: [.initial, .new]) { [weak self] item, _ in
+            let current = item.currentTime()
+            let buffered = item.loadedTimeRanges.map(\.timeRangeValue)
+                .first { CMTimeRangeContainsTime($0, time: current) || $0.start >= current }
+                .map { CMTimeGetSeconds(CMTimeSubtract(CMTimeRangeGetEnd($0), current)) } ?? 0
+
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isObserving else { return }
+                self.bufferProgressDidChange?(min(max(buffered / 3, 0), 0.99))
+            }
+        }
         if let item {
             failureToken = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime,
                 object: item, queue: .main) { [weak self] _ in self?.publish(failed: true) }
@@ -69,6 +84,8 @@ class PlayerObserver: NSObject {
         observations.removeAll()
         itemObservation?.invalidate()
         itemObservation = nil
+        loadedObservation?.invalidate()
+        loadedObservation = nil
         if let failureToken { NotificationCenter.default.removeObserver(failureToken) }
         failureToken = nil
     }

@@ -71,7 +71,7 @@ class ARSceneCoreManager: NSObject {
 
     private func addReferenceImage(_ cgImage: CGImage, for target: ARTarget) {
         let arImage = ARReferenceImage(cgImage, orientation: .up, physicalWidth: CGFloat(target.physicalWidth))
-        arImage.name = target.name
+        arImage.name = target.id
         referenceImagesQueue.sync { _ = referenceImages.insert(arImage) }
     }
 
@@ -93,10 +93,34 @@ class ARSceneCoreManager: NSObject {
             return nil
         }
 
-        return decoded.targets
+        let enabledTargets = decoded.enabledTargets
+        guard Set(enabledTargets.map(\.id)).count == enabledTargets.count else {
+            return nil
+        }
+
+        return enabledTargets
+    }
+
+    private func bundleTargetsResult() -> Result<[ARTarget], ARTargetsError> {
+        guard let bundleURL = Bundle.main.url(forResource: "ar-config", withExtension: "json") else {
+            return .failure(.configMissing)
+        }
+
+        guard let bundleData = try? Data(contentsOf: bundleURL),
+              let bundleTargets = decodeTargets(from: bundleData) else {
+            return .failure(.configInvalid)
+        }
+
+        return .success(bundleTargets)
     }
 
     private func fetchTargetsConfig(completion: @escaping (Result<[ARTarget], ARTargetsError>) -> Void) {
+        #if DEBUG
+            // Always use the bundled config during development so local target edits take effect immediately.
+            completion(bundleTargetsResult())
+            return
+        #endif
+
         let request: URLRequest = URLRequest(
             url: Self.remoteConfigURL,
             cachePolicy: .reloadIgnoringLocalCacheData,
@@ -123,18 +147,7 @@ class ARSceneCoreManager: NSObject {
                 return
             }
 
-            guard let bundleURL = Bundle.main.url(forResource: "ar-config", withExtension: "json") else {
-                completion(.failure(.configMissing))
-                return
-            }
-
-            guard let bundleData = try? Data(contentsOf: bundleURL),
-                  let bundleTargets = self.decodeTargets(from: bundleData) else {
-                completion(.failure(.configInvalid))
-                return
-            }
-
-            completion(.success(bundleTargets))
+            completion(self.bundleTargetsResult())
         }.resume()
     }
 
