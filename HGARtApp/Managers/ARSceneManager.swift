@@ -30,6 +30,19 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
         view.addSubview(scannerOverlay)
         
         super.init()
+
+        videoManager.onPlaybackStateChange = { [weak self] state in
+            guard let self else { return }
+
+            switch state {
+            case .playing:
+                self.scannerOverlay.hideScanner()
+            case .buffering:
+                if self.videoManager.hasTrackedAnchors { self.scannerOverlay.showRecognised() }
+            case .failed, .paused:
+                break
+            }
+        }
     }
     
     @MainActor
@@ -119,9 +132,6 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
                 if ok {
                     // success: hide scanner and optionally fade preloader
                     ps.fadeOutPreloader(for: anchor.identifier)
-                    if self.videoManager.isTracking(anchor.identifier) {
-                        self.scannerOverlay.hideScanner()
-                    }
                     print("✅ 1 ARSceneManager: async video loaded for anchor: \(anchor.identifier)")
                 } else {
                     // failure: keep preloader label with message
@@ -175,7 +185,6 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
                         guard let self else { return }
                         Task { @MainActor in
                             self.videoManager.startVideo(for: id)
-                            self.scannerOverlay.hideScanner()
                         }
                         self.startWorkItems.removeValue(forKey: id)
                     }

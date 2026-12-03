@@ -33,6 +33,8 @@ class ARSceneVideoManager {
     var hasTrackedAnchors: Bool { experienceActive && !trackedAnchors.isEmpty }
     
     private var playersByAnchor: [UUID: AVQueuePlayer] = [:]
+
+    private var targetsByAnchor: [UUID: ARTarget] = [:]
     
     private var currentAnchorID: UUID?
     
@@ -50,6 +52,9 @@ class ARSceneVideoManager {
     private var controls: ARVideoControls
     
     private var arVideoOverlay: ARSceneVideoOverlay 
+
+    var onPlaybackStateChange: ((PlayerObserver.State) -> Void)?
+
     init(view: UIView) {
         self.view = view
         
@@ -57,11 +62,11 @@ class ARSceneVideoManager {
         
         self.arVideoOverlay = ARSceneVideoOverlay()
         
-        self.controls.setup(view: self.view!,
-                                    target: self,
-                                    muteSelector: #selector(toggleMute),
-                                    isMuted: { [weak self] in self?.isMuted ?? false },
-                                    isPlaying: { [weak self] in self?.isPlaying ?? false })
+        self.controls.setup(view: self.view!)
+        self.controls.onTogglePlay = { [weak self] in self?.togglePlayPause() }
+        self.controls.onToggleMute = { [weak self] in self?.toggleMute() }
+
+        self.arVideoOverlay.onStateChange = { [weak self] state in self?.onPlaybackStateChange?(state) }
     }
     
     // Open the URL directly; AVFoundation prepares and buffers the stream.
@@ -70,7 +75,10 @@ class ARSceneVideoManager {
                                       parentNode: SCNNode) async -> Bool {
         
         await prepareVideo(for: anchor.identifier) {
-            await self.arVideoOverlay.createMainOverlayAsync(
+            if let name = anchor.referenceImage.name, let target = targets.first(where: { $0.id == name }) {
+                self.targetsByAnchor[anchor.identifier] = target
+            }
+            return await self.arVideoOverlay.createMainOverlayAsync(
                 for: anchor, targets: targets, parentNode: parentNode
             )
         }
@@ -134,6 +142,10 @@ class ARSceneVideoManager {
         
         currentAnchorID = anchorID
         
+        if let target = targetsByAnchor[anchorID] { controls.setInfo(for: target) }
+        
+        controls.updatePlayPauseIcon(isPlaying: true)
+        
         self.controls.setControlsVisible(true)
         
     }
@@ -151,12 +163,15 @@ class ARSceneVideoManager {
         guard let currentAnchorID = currentAnchorID,
               let player = playersByAnchor[currentAnchorID] else { return }
         
-        if isPlaying {
-            player.pause()
-        } else {
+        let willPlay = !isPlaying
+        
+        if willPlay {
             player.play()
+        } else {
+            player.pause()
         }
         
+        controls.updatePlayPauseIcon(isPlaying: willPlay)
     }
     
     @MainActor

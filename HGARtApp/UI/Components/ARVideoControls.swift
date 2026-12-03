@@ -1,72 +1,66 @@
-//
-//  VideoPlayer.swift
-//  HGArt
-//
-//  Created by  Stanislav Grinshpun on 2025-10-05.
-//
-
 import UIKit
-import AVFoundation
-import SceneKit
-import ARKit
+import ReplayKit
 
-class ARVideoControls {
-    
-    private var playPauseButton: UIButton?
-    private var muteButton: UIButton?
-    
-    func setup(view: UIView,
-                              target: Any,
-                              muteSelector: Selector,
-                              isMuted: @escaping () -> Bool,
-                              isPlaying: @escaping () -> Bool) {
+/// Owns the playback panel and screen recording; the manager supplies play/mute actions.
+@MainActor
+final class ARVideoControls {
 
-        let muteButton = ToggledIconButton(
-            defaultIconName: "speaker.wave.2.fill",
-            toggledIconName: "speaker.slash.fill",
-            backgroundColor: UIColor.black.withAlphaComponent(0.4),
-            symbolSize: 14
-        )
+    var onTogglePlay: (() -> Void)?
+    var onToggleMute: (() -> Void)?
 
-        muteButton.attach(to: view, target: target, action: muteSelector, toggled: isMuted(), xOffset: 32, yOffset: 32, alignRight: true)
-        
-        muteButton.isHidden = true
+    private let panel = PlaybackPanelView()
+    private let recorder = RPScreenRecorder.shared()
 
-        self.muteButton = muteButton
+    func setup(view: UIView) {
+        panel.frame = view.bounds
+        panel.onTogglePlay = { [weak self] in self?.onTogglePlay?() }
+        panel.onToggleMute = { [weak self] in self?.onToggleMute?() }
+        panel.onToggleRecord = { [weak self] in self?.toggleRecording() }
+        view.addSubview(panel)
+    }
+
+    func setInfo(for target: ARTarget) {
+        panel.setInfo(title: target.title ?? target.name, subtitle: target.subtitle)
     }
 
     func setControlsVisible(_ visible: Bool) {
-        DispatchQueue.main.async {
-            UIView.animate(withDuration: 0.5, animations: {
-                self.muteButton?.alpha = visible ? 1.0 : 0.0
-            }, completion: { _ in
-                self.muteButton?.isHidden = !visible
-            })
-        }
+        panel.setVisible(visible)
     }
 
     func updatePlayPauseIcon(isPlaying: Bool) {
-        let iconName: String = isPlaying ? "pause.fill" : "play.fill"
-
-        DispatchQueue.main.async {
-            if var config = self.playPauseButton?.configuration {
-                config.image = UIImage(systemName: iconName)
-                config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 14, weight: .regular)
-                self.playPauseButton?.configuration = config
-            }
-        }
+        panel.setPlaying(isPlaying)
     }
 
     func updateMuteIcon(isMuted: Bool) {
-        let icon: String = isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
+        panel.setMuted(isMuted)
+    }
 
-        DispatchQueue.main.async {
-            if var config = self.muteButton?.configuration {
-                config.image = UIImage(systemName: icon)
-                config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 14, weight: .regular)
-                self.muteButton?.configuration = config
+    private func toggleRecording() {
+        if recorder.isRecording {
+            stopRecording()
+        } else {
+            startRecording()
+        }
+    }
+
+    private func startRecording() {
+        guard recorder.isAvailable else { return }
+
+        recorder.isMicrophoneEnabled = false
+        recorder.startRecording { [weak self] error in
+            DispatchQueue.main.async { self?.panel.setRecording(error == nil) }
+        }
+    }
+
+    private func stopRecording() {
+        panel.setRecording(false)
+        recorder.stopRecording { [weak self] preview, _ in
+            DispatchQueue.main.async {
+                guard let self, let preview else { return }
+
+                preview.previewControllerDelegate = self.panel.window?.rootViewController as? RPPreviewViewControllerDelegate
+                self.panel.window?.rootViewController?.present(preview, animated: true)
             }
         }
     }
-    
 }

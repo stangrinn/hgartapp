@@ -13,6 +13,8 @@ final class TargetScannerOverlay: UIView {
     private let viewfinder = UIView()
     private let scanLine = CAGradientLayer()
     private let hint = UIView()
+    private let hintIcon = UIImageView()
+    private let hintLabel = UILabel()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -83,6 +85,7 @@ final class TargetScannerOverlay: UIView {
 
     func showScanner(animated: Bool = true) {
         DispatchQueue.main.async {
+            self.applyHint(recognised: false)
             self.isHidden = false
 
             if animated {
@@ -95,6 +98,25 @@ final class TargetScannerOverlay: UIView {
                 self.startScanAnimation()
             }
         }
+    }
+
+    /// Artwork found and its video is loading: frame stays locked, scan line stops, pill confirms.
+    func showRecognised() {
+        DispatchQueue.main.async {
+            self.stopScanning()
+            self.applyHint(recognised: true)
+            self.isHidden = false
+            self.alpha = 1
+        }
+    }
+
+    private func applyHint(recognised: Bool) {
+        scanLine.isHidden = recognised
+        hintLabel.text = recognised ? "Artwork recognised" : "Point the camera at an artwork"
+        hintIcon.image = recognised
+            ? UIImage(systemName: "checkmark.circle")
+            : UIImage(named: "IconScan")?.withRenderingMode(.alwaysTemplate)
+        hintIcon.tintColor = recognised ? UIColor(red: 52 / 255, green: 199 / 255, blue: 89 / 255, alpha: 1) : .white
     }
 
     @objc private func appDidBecomeActive() {
@@ -161,10 +183,11 @@ final class TargetScannerOverlay: UIView {
         glass.translatesAutoresizingMaskIntoConstraints = false
         hint.addSubview(glass)
 
-        let icon = UIImageView(image: UIImage(named: "IconScan")?.withRenderingMode(.alwaysTemplate))
+        let icon = hintIcon
+        icon.image = UIImage(named: "IconScan")?.withRenderingMode(.alwaysTemplate)
         icon.tintColor = .white
 
-        let label = UILabel()
+        let label = hintLabel
         label.text = "Point the camera at an artwork"
         label.font = .systemFont(ofSize: 13, weight: .medium)
         label.textColor = .white
