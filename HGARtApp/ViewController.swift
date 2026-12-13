@@ -14,6 +14,7 @@ class ViewController: UIViewController {
     private var onboarding: OnboardingView?
     private var howItWorks: HowItWorksView?
     private var infoMenu: InfoMenuView?
+    private var artistInfo: ArtistInfoView?
     private var hasStartedScanning: Bool = false
     private var isReplayingIntro: Bool = false
     private var isTargetsLoading: Bool = false
@@ -126,8 +127,16 @@ class ViewController: UIViewController {
 
     private func showScanChrome() {
         let chrome = ScanChromeView(frame: view.bounds)
-        chrome.onInfo = { [weak self] in self?.presentInfoMenu() }
+        chrome.onInfo = { [weak self] in self?.presentContextualInfo() }
         view.addSubview(chrome)
+    }
+
+    private func presentContextualInfo() {
+        if arSceneManager?.isDisplayingArtwork == true {
+            presentArtistInfo()
+        } else {
+            presentInfoMenu()
+        }
     }
 
     private func presentInfoMenu() {
@@ -147,8 +156,7 @@ class ViewController: UIViewController {
         }
         menu.onAutoplaySoundChanged = { [weak self] _ in self?.arSceneManager?.applyAutoplaySound() }
         menu.onAbout = { [weak self] in
-            self?.dismissInfoMenu()
-            UIApplication.shared.open(AppSettings.websiteURL)
+            self?.dismissInfoMenu { [weak self] in self?.presentArtistInfo() }
         }
         menu.alpha = 0
         view.addSubview(menu)
@@ -156,9 +164,43 @@ class ViewController: UIViewController {
         infoMenu = menu
     }
 
-    private func dismissInfoMenu() {
-        infoMenu?.dismiss()
+    private func dismissInfoMenu(completion: (() -> Void)? = nil) {
+        guard let menu = infoMenu else {
+            completion?()
+            return
+        }
+
         infoMenu = nil
+        menu.dismiss(completion: completion)
+    }
+
+    private func presentArtistInfo() {
+        guard artistInfo == nil else { return }
+
+        let sheet = ArtistInfoView(frame: view.bounds)
+        sheet.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        sheet.layer.zPosition = 1000
+        sheet.onBack = { [weak self, weak sheet] in
+            guard let self, let sheet, self.artistInfo === sheet else { return }
+            self.dismissArtistInfo { [weak self] in self?.presentInfoMenu() }
+        }
+        sheet.onOpenWebsite = {
+            UIApplication.shared.open(AppSettings.websiteURL)
+        }
+        sheet.alpha = 0
+        view.addSubview(sheet)
+        UIView.animate(withDuration: 0.25) { sheet.alpha = 1 }
+        artistInfo = sheet
+    }
+
+    private func dismissArtistInfo(completion: (() -> Void)? = nil) {
+        guard let sheet = artistInfo else {
+            completion?()
+            return
+        }
+
+        artistInfo = nil
+        sheet.dismiss(completion: completion)
     }
 
     private func presentHowItWorks() {

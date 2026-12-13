@@ -29,7 +29,7 @@ final class ScanChromeView: UIView {
     private func setup() {
         let info = makeButton(icon: "IconInfo")
         info.addTarget(self, action: #selector(infoTapped), for: .touchUpInside)
-        info.accessibilityLabel = "How it works"
+        info.accessibilityLabel = "Info"
 
         configureFlash()
         flashButton.addTarget(self, action: #selector(flashTapped), for: .touchUpInside)

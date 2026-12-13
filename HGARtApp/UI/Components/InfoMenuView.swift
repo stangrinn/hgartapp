@@ -1,6 +1,6 @@
 import UIKit
 
-/// Info menu bottom sheet: how it works, replay intro, autoplay sound and the artist's site.
+/// Info menu bottom sheet: how it works, replay intro, autoplay sound and artist information.
 final class InfoMenuView: UIView {
 
     private enum Style {
@@ -62,7 +62,7 @@ final class InfoMenuView: UIView {
             makeRow(icon: "IconDetails", title: "How it works", accessory: makeArrow(), action: #selector(howTapped)),
             makeRow(icon: "IconReplay", title: "Replay intro", accessory: makeArrow(), action: #selector(replayTapped)),
             soundRow,
-            makeRow(icon: "IconExternalLink", title: "About Helena Grinshpun", accessory: makeArrow(), action: #selector(aboutTapped))
+            makeRow(icon: "IconExternalLink", title: "About the artist", accessory: makeArrow(), action: #selector(aboutTapped))
         ])
         list.axis = .vertical
         list.isLayoutMarginsRelativeArrangement = true
@@ -208,12 +208,13 @@ final class InfoMenuView: UIView {
         }
     }
 
-    func dismiss() {
+    func dismiss(completion: (() -> Void)? = nil) {
         UIView.animate(withDuration: 0.25, animations: {
             self.alpha = 0
             self.sheet.transform = CGAffineTransform(translationX: 0, y: self.sheet.bounds.height)
         }, completion: { _ in
             self.removeFromSuperview()
+            completion?()
         })
     }
 }

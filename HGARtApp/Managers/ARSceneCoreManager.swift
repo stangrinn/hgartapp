@@ -10,6 +10,34 @@ import ARKit
 import CryptoKit
 import UIKit
 import SceneKit
+import os
+
+private struct CatalogVideosResponse: Decodable {
+    struct Data: Decodable {
+        struct Products: Decodable {
+            struct Product: Decodable {
+                struct Fields: Decodable {
+                    struct Video: Decodable {
+                        let source: String
+                    }
+                    let arId: String?
+                    let assetVideoMobile: Video?
+                    let assetVideoFull: Video?
+                }
+                let customFields: Fields?
+            }
+            let totalItems: Int
+            let items: [Product]
+        }
+        let products: Products
+    }
+    let data: Data?
+    let errors: [GraphQLError]?
+
+    struct GraphQLError: Decodable {
+        let message: String
+    }
+}
 
 enum ARTargetsError: Error {
     case configMissing
@@ -26,6 +54,7 @@ private extension Bundle {
 class ARSceneCoreManager: NSObject {
 
     private static let remoteConfigURL: URL = URL(string: "https://dev.helenagrinshpun.art/ar-config.json")!
+    private static let logger = Logger(subsystem: "art.hgart", category: "catalog-videos")
 
     private var targets: [ARTarget] = []
     private var referenceImages: Set<ARReferenceImage> = []
@@ -151,6 +180,81 @@ class ARSceneCoreManager: NSObject {
         }.resume()
     }
 
+    private func fetchCatalogVideos(
+        targets: [ARTarget],
+        skip: Int = 0,
+        videos: [String: String] = [:],
+        completion: @escaping ([String: String]) -> Void
+    ) {
+        let filters = targets.map { ["arId": ["eq": $0.id]] }
+        let query = """
+        query ARVideos($options: ProductListOptions) {
+            products(options: $options) {
+                totalItems
+                items { customFields { arId assetVideoMobile { source } assetVideoFull { source } } }
+            }
+        }
+        """
+        let body: [String: Any] = [
+            "query": query,
+            "variables": ["options": ["filter": ["_or": filters], "take": 100, "skip": skip]]
+        ]
+        let encodedBody: Data
+        do {
+            encodedBody = try JSONSerialization.data(withJSONObject: body)
+        } catch {
+            Self.logger.error("Cannot encode catalog video request: \(error.localizedDescription)")
+            completion([:])
+            return
+        }
+        let url = Self.remoteConfigURL.deletingLastPathComponent().appendingPathComponent("shop-api")
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = encodedBody
+        urlSession.dataTask(with: request) { [weak self] data, response, error in
+            guard let self else { return }
+            guard error == nil, let data, let http = response as? HTTPURLResponse,
+                  (200...299).contains(http.statusCode) else {
+                Self.logger.warning("Catalog videos unavailable: \(error?.localizedDescription ?? "HTTP error")")
+                completion([:])
+                return
+            }
+            do {
+                let result = try JSONDecoder().decode(CatalogVideosResponse.self, from: data)
+                guard result.errors?.isEmpty != false, let products = result.data?.products else {
+                    Self.logger.warning("Catalog video query failed: \(result.errors?.first?.message ?? "missing data")")
+                    completion([:])
+                    return
+                }
+                var updated = videos
+                for product in products.items {
+                    guard let fields = product.customFields, let id = fields.arId,
+                          let source = fields.assetVideoMobile?.source ?? fields.assetVideoFull?.source else {
+                        continue
+                    }
+                    guard let videoURL = URL(string: source), videoURL.scheme == "https", videoURL.host != nil else {
+                        Self.logger.warning("Invalid catalog video URL for AR target \(id)")
+                        continue
+                    }
+                    updated[id] = source
+                }
+                let nextSkip = skip + products.items.count
+                if nextSkip < products.totalItems && products.items.isEmpty {
+                    Self.logger.warning("Incomplete catalog video response")
+                    completion([:])
+                } else if nextSkip < products.totalItems {
+                    self.fetchCatalogVideos(targets: targets, skip: nextSkip, videos: updated, completion: completion)
+                } else {
+                    completion(updated)
+                }
+            } catch {
+                Self.logger.warning("Cannot decode catalog videos: \(error.localizedDescription)")
+                completion([:])
+            }
+        }.resume()
+    }
+
     /**
         Loads the targets from the remote config (with cache/bundle fallback) and prepares reference images.
         - progress: Called on the main queue with a value from 0.0 to 1.0 as reference images finish loading.
@@ -168,113 +272,122 @@ class ARSceneCoreManager: NSObject {
                 DispatchQueue.main.async {
                     completion(.failure(error))
                 }
-            case .success(let loadedTargets):
-                self.targets = loadedTargets
-                self.purgeStaleCache(keeping: loadedTargets)
-
-                guard !loadedTargets.isEmpty else {
+            case .success(let configuredTargets):
+                guard !configuredTargets.isEmpty else {
                     DispatchQueue.main.async {
                         completion(.failure(.noTargetsLoaded))
                     }
                     return
                 }
-
-                let group = DispatchGroup()
-                self.referenceImagesQueue.sync { self.referenceImages.removeAll() }
-
-                let totalCount = loadedTargets.count
-                var completedCount = 0
-                let countLock = NSLock()
-
-                let reportProgress = {
-                    countLock.lock()
-                    completedCount += 1
-                    let count = completedCount
-                    countLock.unlock()
-
-                    DispatchQueue.main.async {
-                        let ratio = Float(count) / Float(totalCount)
-                        progress?(ratio)
+                self.fetchCatalogVideos(targets: configuredTargets) { [weak self] videos in
+                    guard let self else { return }
+                    let loadedTargets = configuredTargets.map { target in
+                        var target = target
+                        if let video = videos[target.id] {
+                            target.videoUrl = video
+                        }
+                        return target
                     }
-                }
+                    self.targets = loadedTargets
+                    self.purgeStaleCache(keeping: loadedTargets)
 
-                for target in loadedTargets {
-                    guard let imageUrl = URL(string: target.imageUrl) else {
-                        print("ARSessionManager: Invalid image URL for target: \(target.name)")
-                        reportProgress()
-                        continue
+                    let group = DispatchGroup()
+                    self.referenceImagesQueue.sync { self.referenceImages.removeAll() }
+
+                    let totalCount = loadedTargets.count
+                    var completedCount = 0
+                    let countLock = NSLock()
+
+                    let reportProgress = {
+                        countLock.lock()
+                        completedCount += 1
+                        let count = completedCount
+                        countLock.unlock()
+
+                        DispatchQueue.main.async {
+                            let ratio = Float(count) / Float(totalCount)
+                            progress?(ratio)
+                        }
                     }
 
-                    group.enter()
+                    for target in loadedTargets {
+                        guard let imageUrl = URL(string: target.imageUrl) else {
+                            print("ARSessionManager: Invalid image URL for target: \(target.name)")
+                            reportProgress()
+                            continue
+                        }
 
-                    let cachedPath = self.cachedImagePath(for: target.imageUrl)
+                        group.enter()
 
-                    if self.fileManager.fileExists(atPath: cachedPath.path) {
-                        self.decodeQueue.async {
-                            autoreleasepool {
-                                if let cgImage = self.downsampledImage(at: cachedPath) {
-                                    self.addReferenceImage(cgImage, for: target)
+                        let cachedPath = self.cachedImagePath(for: target.imageUrl)
+
+                        if self.fileManager.fileExists(atPath: cachedPath.path) {
+                            self.decodeQueue.async {
+                                autoreleasepool {
+                                    if let cgImage = self.downsampledImage(at: cachedPath) {
+                                        self.addReferenceImage(cgImage, for: target)
+                                    }
                                 }
+
+                                reportProgress()
+                                group.leave()
+                            }
+                            continue
+                        }
+
+                        #if DEBUG
+                            let effectiveImageURL = self.urlByAddingBuster(imageUrl.absoluteString) ?? imageUrl
+                        #else
+                            let effectiveImageURL = imageUrl
+                        #endif
+
+                        let imageRequest = URLRequest(url: effectiveImageURL)
+
+                        self.urlSession.downloadTask(with: imageRequest) { [weak self] tempURL, _, error in
+                            guard let self else {
+                                reportProgress()
+                                group.leave()
+                                return
                             }
 
-                            reportProgress()
-                            group.leave()
-                        }
-                        continue
+                            if let error = error {
+                                print("ARSessionManager: Failed to load image for target \(target.name): \(error.localizedDescription)")
+                            }
+
+                            // The temp file is removed when this handler returns, so move it before decoding.
+                            var storedURL: URL?
+
+                            if let tempURL {
+                                try? self.fileManager.removeItem(at: cachedPath)
+                                storedURL = (try? self.fileManager.moveItem(at: tempURL, to: cachedPath)) != nil ? cachedPath : nil
+                            }
+
+                            self.decodeQueue.async {
+                                autoreleasepool {
+                                    if let storedURL, let cgImage = self.downsampledImage(at: storedURL) {
+                                        self.addReferenceImage(cgImage, for: target)
+                                    } else {
+                                        print("ARSessionManager: Failed to create image for target \(target.name)")
+                                        try? self.fileManager.removeItem(at: cachedPath)
+                                    }
+                                }
+
+                                reportProgress()
+                                group.leave()
+                            }
+                        }.resume()
                     }
 
-                    #if DEBUG
-                        let effectiveImageURL = self.urlByAddingBuster(imageUrl.absoluteString) ?? imageUrl
-                    #else
-                        let effectiveImageURL = imageUrl
-                    #endif
+                    group.notify(queue: .main) {
+                        let images = self.referenceImagesQueue.sync { self.referenceImages }
 
-                    let imageRequest = URLRequest(url: effectiveImageURL)
-
-                    self.urlSession.downloadTask(with: imageRequest) { [weak self] tempURL, _, error in
-                        guard let self else {
-                            reportProgress()
-                            group.leave()
+                        guard !images.isEmpty else {
+                            completion(.failure(.noTargetsLoaded))
                             return
                         }
 
-                        if let error = error {
-                            print("ARSessionManager: Failed to load image for target \(target.name): \(error.localizedDescription)")
-                        }
-
-                        // The temp file is removed when this handler returns, so move it before decoding.
-                        var storedURL: URL?
-
-                        if let tempURL {
-                            try? self.fileManager.removeItem(at: cachedPath)
-                            storedURL = (try? self.fileManager.moveItem(at: tempURL, to: cachedPath)) != nil ? cachedPath : nil
-                        }
-
-                        self.decodeQueue.async {
-                            autoreleasepool {
-                                if let storedURL, let cgImage = self.downsampledImage(at: storedURL) {
-                                    self.addReferenceImage(cgImage, for: target)
-                                } else {
-                                    print("ARSessionManager: Failed to create image for target \(target.name)")
-                                    try? self.fileManager.removeItem(at: cachedPath)
-                                }
-                            }
-
-                            reportProgress()
-                            group.leave()
-                        }
-                    }.resume()
-                }
-
-                group.notify(queue: .main) {
-                    let images = self.referenceImagesQueue.sync { self.referenceImages }
-
-                    guard !images.isEmpty else {
-                        completion(.failure(.noTargetsLoaded))
-                        return
+                        completion(.success(self.targets))
                     }
-
-                    completion(.success(self.targets))
                 }
             }
         }

@@ -10,7 +10,7 @@ struct ARTarget: Decodable {
     let id: String
     let name: String
     let imageUrl: String
-    let videoUrl: String
+    var videoUrl: String
     let physicalWidth: Float
     let videoRevision: String?
     let enabled: Bool

@@ -31,6 +31,10 @@ class ARSceneVideoManager {
     }
 
     var hasTrackedAnchors: Bool { experienceActive && !trackedAnchors.isEmpty }
+
+    var isDisplayingArtwork: Bool {
+        experienceActive && (!trackedAnchors.isEmpty || currentAnchorID != nil)
+    }
     
     private var playersByAnchor: [UUID: AVQueuePlayer] = [:]
 
