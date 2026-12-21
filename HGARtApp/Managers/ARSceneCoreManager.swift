@@ -143,6 +143,26 @@ class ARSceneCoreManager: NSObject {
         return .success(bundleTargets)
     }
 
+    private func productURLsFromBundle(_ targets: [ARTarget]) -> [ARTarget] {
+        guard case .success(let bundledTargets) = bundleTargetsResult() else {
+            Self.logger.warning("Bundled artwork links unavailable")
+            return targets
+        }
+        let urls = Dictionary(uniqueKeysWithValues: bundledTargets.compactMap { target in
+            target.productUrl.map { (target.id, $0) }
+        })
+        return targets.map { target in
+            var target = target
+            if target.productUrl == nil { target.productUrl = urls[target.id] }
+            return target
+        }
+    }
+
+    func referenceImageURL(for target: ARTarget) -> URL? {
+        let url = cachedImagePath(for: target.imageUrl)
+        return fileManager.fileExists(atPath: url.path) ? url : nil
+    }
+
     private func fetchTargetsConfig(completion: @escaping (Result<[ARTarget], ARTargetsError>) -> Void) {
         #if DEBUG
             // Always use the bundled config during development so local target edits take effect immediately.
@@ -165,14 +185,14 @@ class ARSceneCoreManager: NSObject {
                let remoteTargets = self.decodeTargets(from: data),
                !remoteTargets.isEmpty {
                 try? data.write(to: self.cachedConfigURL, options: .atomic)
-                completion(.success(remoteTargets))
+                completion(.success(self.productURLsFromBundle(remoteTargets)))
                 return
             }
 
             if let cachedData = try? Data(contentsOf: self.cachedConfigURL),
                let cachedTargets = self.decodeTargets(from: cachedData),
                !cachedTargets.isEmpty {
-                completion(.success(cachedTargets))
+                completion(.success(self.productURLsFromBundle(cachedTargets)))
                 return
             }
 
@@ -207,7 +227,7 @@ class ARSceneCoreManager: NSObject {
             completion([:])
             return
         }
-        let url = Self.remoteConfigURL.deletingLastPathComponent().appendingPathComponent("shop-api")
+        let url = Self.remoteConfigURL.deletingLastPathComponent().appendingPathComponent("shop-api", isDirectory: true)
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

@@ -16,6 +16,13 @@ struct ARTarget: Decodable {
     let enabled: Bool
     let title: String?
     let subtitle: String?
+    var productUrl: String?
+
+    var productURL: URL? {
+        guard let productUrl, let url = URL(string: productUrl),
+              url.scheme == "https", url.host != nil else { return nil }
+        return url
+    }
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -27,6 +34,7 @@ struct ARTarget: Decodable {
         case enabled
         case title
         case subtitle
+        case productUrl
     }
 
     init(from decoder: Decoder) throws {
@@ -45,6 +53,7 @@ struct ARTarget: Decodable {
         enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
         title = try container.decodeIfPresent(String.self, forKey: .title)
         subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle)
+        productUrl = try container.decodeIfPresent(String.self, forKey: .productUrl)
     }
 }
 
