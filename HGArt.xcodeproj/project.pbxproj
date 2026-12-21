@@ -20,19 +20,7 @@
 		};
 /* End PBXContainerItemProxy section */
 
-/* Begin PBXCopyFilesBuildPhase section */
-		FB2D9FBA2D9C577B00CBAD8C /* Embed App Clips */ = {
-			isa = PBXCopyFilesBuildPhase;
-			dstPath = "$(CONTENTS_FOLDER_PATH)/AppClips";
-			dstSubfolder = Product;
-			files = (
-			);
-			name = "Embed App Clips";
-		};
-/* End PBXCopyFilesBuildPhase section */
-
 /* Begin PBXFileReference section */
-		FB2D9F902D9C577A00CBAD8C /* HGArtClip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; name = HGArtClip.app; path = "/Users/s.hrynshpun/Projects/HGARt/applications/ios/build/Debug-iphoneos/HGArtClip.app"; sourceTree = "<absolute>"; };
 		FB3E601C2D96B226006EDCDA /* ARKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ARKit.framework; path = System/Library/Frameworks/ARKit.framework; sourceTree = SDKROOT; };
 		FB6531032E802C07003BFCDA /* HGArtRelease.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HGArtRelease.entitlements; sourceTree = "<group>"; };
 		FB92610A2D96A84B0003B2FF /* HGArt.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HGArt.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -59,11 +47,6 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		FB2D9F912D9C577A00CBAD8C /* HGARtAppClip */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = HGARtAppClip;
-			sourceTree = "<group>";
-		};
 		FB92610C2D96A84B0003B2FF /* HGARtApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -103,24 +86,14 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		FB44C52F30A43FA80044B82B /* Recovered References */ = {
-			isa = PBXGroup;
-			children = (
-				FB2D9F902D9C577A00CBAD8C /* HGArtClip.app */,
-			);
-			name = "Recovered References";
-			sourceTree = "<group>";
-		};
 		FB9261012D96A84B0003B2FF = {
 			isa = PBXGroup;
 			children = (
 				FB6531032E802C07003BFCDA /* HGArtRelease.entitlements */,
 				FB3E601B2D96B226006EDCDA /* Frameworks */,
 				FB92610C2D96A84B0003B2FF /* HGARtApp */,
-				FB2D9F912D9C577A00CBAD8C /* HGARtAppClip */,
 				FB92610B2D96A84B0003B2FF /* Products */,
 				FBF674D32DB1FCAE00F84E99 /* Tests */,
-				FB44C52F30A43FA80044B82B /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -143,7 +116,6 @@
 				FB9261062D96A84B0003B2FF /* Sources */,
 				FB9261072D96A84B0003B2FF /* Frameworks */,
 				FB9261082D96A84B0003B2FF /* Resources */,
-				FB2D9FBA2D9C577B00CBAD8C /* Embed App Clips */,
 			);
 			buildRules = (
 			);
