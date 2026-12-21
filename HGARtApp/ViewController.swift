@@ -2,19 +2,31 @@ import UIKit
 import ARKit
 import SceneKit
 import ReplayKit
+import Photos
+import AVFoundation
 
 class ViewController: UIViewController {
 
     private var arSceneManager: ARSceneManager?
     private var arCoreManager: ARSceneCoreManager?
     private var sceneView: ARSCNView?
+    private var scanChrome: ScanChromeView?
+    private var isScanChromeHidden = false
+    private var hideChromeGesture: UISwipeGestureRecognizer?
+    private var showChromeGesture: UISwipeGestureRecognizer?
     private var loadedTargets: [ARTarget] = []
     private var launchLoader: LaunchLoaderView?
     private var launchLoaderShownAt: Date = Date()
     private var onboarding: OnboardingView?
     private var howItWorks: HowItWorksView?
     private var infoMenu: InfoMenuView?
+    private var artworkInfo: ArtworkInfoView?
     private var artistInfo: ArtistInfoView?
+    private var isSavingArtworkVideo = false
+    private var isPreparingArtworkShare = false
+    private var pendingArtworkShareURL: URL?
+    private weak var pendingArtworkShareSource: UIView?
+    private var pendingArtworkMessage: (title: String, message: String)?
     private var hasStartedScanning: Bool = false
     private var isReplayingIntro: Bool = false
     private var isTargetsLoading: Bool = false
@@ -129,14 +141,198 @@ class ViewController: UIViewController {
         let chrome = ScanChromeView(frame: view.bounds)
         chrome.onInfo = { [weak self] in self?.presentContextualInfo() }
         view.addSubview(chrome)
+        scanChrome = chrome
+
+        let hide = UISwipeGestureRecognizer(target: self, action: #selector(hideScanChrome))
+        hide.direction = .down
+        hide.delegate = self
+        view.addGestureRecognizer(hide)
+        hideChromeGesture = hide
+
+        let show = UISwipeGestureRecognizer(target: self, action: #selector(showScanChromeAfterSwipe))
+        show.direction = .up
+        show.delegate = self
+        view.addGestureRecognizer(show)
+        showChromeGesture = show
+    }
+
+    @objc private func hideScanChrome() {
+        setScanChromeHidden(true)
+    }
+
+    @objc private func showScanChromeAfterSwipe() {
+        setScanChromeHidden(false)
+    }
+
+    private func setScanChromeHidden(_ hidden: Bool) {
+        guard let scanChrome else { return }
+
+        isScanChromeHidden = hidden
+        scanChrome.setInterfaceHidden(hidden)
     }
 
     private func presentContextualInfo() {
-        if arSceneManager?.isDisplayingArtwork == true {
-            presentArtistInfo()
+        if let (target, player) = arSceneManager?.currentArtwork {
+            presentArtworkInfo(target: target, player: player)
         } else {
             presentInfoMenu()
         }
+    }
+
+    private func presentArtworkInfo(target: ARTarget, player: AVQueuePlayer) {
+        guard artworkInfo == nil else { return }
+
+        let menu = ArtworkInfoView(
+            frame: view.bounds, target: target, player: player,
+            imageURL: arCoreManager?.referenceImageURL(for: target)
+        )
+        menu.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        menu.layer.zPosition = 1000
+        menu.onClose = { [weak self] in self?.dismissArtworkInfo() }
+        menu.onExpand = { [weak self] targetID in
+            self?.arSceneManager?.pauseForArtworkInfo(targetID: targetID)
+        }
+        menu.onSave = { [weak self] target in self?.saveArtworkVideo(target) }
+        menu.onShare = { [weak self] target, source in self?.shareArtwork(target, source: source) }
+        menu.onWebsite = { [weak self] in self?.openURL(AppSettings.websiteURL) }
+        menu.onProduct = { [weak self] target in
+            guard let url = target.productURL else { return }
+            self?.openURL(url)
+        }
+        menu.onAbout = { [weak self] in
+            self?.dismissArtworkInfo { [weak self] in self?.presentArtistInfo(returnToArtwork: true) }
+        }
+        menu.onHowItWorks = { [weak self] in
+            self?.dismissArtworkInfo { [weak self] in self?.presentHowItWorks() }
+        }
+        menu.onReplayIntro = { [weak self] in
+            self?.dismissArtworkInfo { [weak self] in self?.replayIntro() }
+        }
+        menu.onAutoplaySoundChanged = { [weak self] in self?.arSceneManager?.applyAutoplaySound() }
+        menu.setSavingVideo(isSavingArtworkVideo)
+        menu.setPreparingShare(isPreparingArtworkShare)
+        menu.alpha = 0
+        view.addSubview(menu)
+        UIView.animate(withDuration: 0.25) { menu.alpha = 1 }
+        artworkInfo = menu
+    }
+
+    private func dismissArtworkInfo(completion: (() -> Void)? = nil) {
+        guard let menu = artworkInfo else {
+            completion?()
+            return
+        }
+        artworkInfo = nil
+        menu.dismiss { [weak self] in
+            self?.arSceneManager?.resumeAfterArtworkInfo()
+            completion?()
+        }
+    }
+
+    private func saveArtworkVideo(_ target: ARTarget) {
+        guard !isSavingArtworkVideo, !isPreparingArtworkShare, !AppSettings.isArtworkSaved(target.id) else { return }
+        guard let remoteURL = URL(string: target.videoUrl),
+              remoteURL.scheme == "https", remoteURL.host != nil else {
+            showArtworkMessage(title: "Could not save video", message: "The artwork video URL is invalid.")
+            return
+        }
+        isSavingArtworkVideo = true
+        artworkInfo?.setSavingVideo(true)
+        Task { [weak self] in
+            guard let self else { return }
+            defer {
+                self.isSavingArtworkVideo = false
+                self.artworkInfo?.setSavingVideo(false)
+            }
+            let authorization = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            guard authorization == .authorized || authorization == .limited else {
+                self.showArtworkMessage(title: "Photos access needed", message: "Allow adding photos in Settings to save artwork videos.")
+                return
+            }
+            do {
+                let localURL = try await ARVideoCache.localURL(for: remoteURL, revision: target.videoRevision)
+                try await PHPhotoLibrary.shared().performChanges {
+                    PHAssetCreationRequest.forAsset().addResource(with: .video, fileURL: localURL, options: nil)
+                }
+                AppSettings.markArtworkSaved(target.id)
+                self.artworkInfo?.artworkSaved(target.id)
+                self.showArtworkMessage(title: "Video saved", message: "The artwork video was added to Photos.")
+            } catch {
+                self.showArtworkMessage(title: "Could not save video", message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func shareArtwork(_ target: ARTarget, source: UIView) {
+        guard !isSavingArtworkVideo, !isPreparingArtworkShare else { return }
+        guard let remoteURL = URL(string: target.videoUrl),
+              remoteURL.scheme == "https", remoteURL.host != nil else {
+            showArtworkMessage(title: "Could not share video", message: "The artwork video URL is invalid.")
+            return
+        }
+        isPreparingArtworkShare = true
+        artworkInfo?.setPreparingShare(true)
+        Task { [weak self, weak source] in
+            guard let self else { return }
+            defer {
+                self.isPreparingArtworkShare = false
+                self.artworkInfo?.setPreparingShare(false)
+            }
+            do {
+                let localURL = try await ARVideoCache.localURL(for: remoteURL, revision: target.videoRevision)
+                let asset = AVURLAsset(url: localURL)
+                let playable = try await asset.load(.isPlayable)
+                let tracks = try await asset.loadTracks(withMediaType: .video)
+                guard playable, !tracks.isEmpty else {
+                    throw URLError(.cannotDecodeContentData)
+                }
+                self.presentArtworkShare(localURL, source: source)
+            } catch {
+                self.showArtworkMessage(title: "Could not share video", message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func presentArtworkShare(_ url: URL, source: UIView?) {
+        guard isViewLoaded, view.window != nil, UIApplication.shared.applicationState == .active else {
+            pendingArtworkShareURL = url
+            pendingArtworkShareSource = source
+            return
+        }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            showArtworkMessage(title: "Could not share video", message: "The downloaded video is unavailable. Please try again.")
+            return
+        }
+        let presenter = presentedViewController ?? self
+        let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let source, source.window != nil, presenter === self {
+            activity.popoverPresentationController?.sourceView = source
+            activity.popoverPresentationController?.sourceRect = source.bounds
+        } else {
+            activity.popoverPresentationController?.sourceView = presenter.view
+            activity.popoverPresentationController?.sourceRect = CGRect(
+                x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1
+            )
+        }
+        presenter.present(activity, animated: true)
+    }
+
+    private func openURL(_ url: URL) {
+        UIApplication.shared.open(url) { [weak self] opened in
+            if !opened {
+                self?.showArtworkMessage(title: "Could not open website", message: "Please try again.")
+            }
+        }
+    }
+
+    private func showArtworkMessage(title: String, message: String) {
+        guard isViewLoaded, view.window != nil, UIApplication.shared.applicationState == .active else {
+            pendingArtworkMessage = (title, message)
+            return
+        }
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        (presentedViewController ?? self).present(alert, animated: true)
     }
 
     private func presentInfoMenu() {
@@ -174,7 +370,7 @@ class ViewController: UIViewController {
         menu.dismiss(completion: completion)
     }
 
-    private func presentArtistInfo() {
+    private func presentArtistInfo(returnToArtwork: Bool = false) {
         guard artistInfo == nil else { return }
 
         let sheet = ArtistInfoView(frame: view.bounds)
@@ -182,7 +378,13 @@ class ViewController: UIViewController {
         sheet.layer.zPosition = 1000
         sheet.onBack = { [weak self, weak sheet] in
             guard let self, let sheet, self.artistInfo === sheet else { return }
-            self.dismissArtistInfo { [weak self] in self?.presentInfoMenu() }
+            self.dismissArtistInfo { [weak self] in
+                if returnToArtwork {
+                    self?.presentContextualInfo()
+                } else {
+                    self?.presentInfoMenu()
+                }
+            }
         }
         sheet.onOpenWebsite = {
             UIApplication.shared.open(AppSettings.websiteURL)
@@ -269,7 +471,14 @@ class ViewController: UIViewController {
             return
         } else {
             if arSceneManager == nil {
-                arSceneManager = ARSceneManager(view: view)
+                guard let scanChrome else { return }
+                arSceneManager = ARSceneManager(view: scanChrome)
+                arSceneManager?.onArtworkChanged = { [weak self] target, player in
+                    guard let self else { return }
+                    self.artworkInfo?.updateArtwork(
+                        target, player: player, imageURL: self.arCoreManager?.referenceImageURL(for: target)
+                    )
+                }
                 sceneView?.delegate = arSceneManager
             }
             arSceneManager?.setTargets(loadedTargets)
@@ -340,10 +549,40 @@ class ViewController: UIViewController {
         if let configuration = sceneView?.session.configuration {
             sceneView?.session.run(configuration)
         }
+        if let url = pendingArtworkShareURL {
+            let source = pendingArtworkShareSource
+            pendingArtworkShareURL = nil
+            pendingArtworkShareSource = nil
+            presentArtworkShare(url, source: source)
+        }
+        if let message = pendingArtworkMessage {
+            pendingArtworkMessage = nil
+            showArtworkMessage(title: message.title, message: message.message)
+        }
     }
 
     deinit { NotificationCenter.default.removeObserver(self) }
 
+}
+
+extension ViewController: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard hasStartedScanning, onboarding == nil, howItWorks == nil, infoMenu == nil, artworkInfo == nil,
+              artistInfo == nil, launchLoader == nil, presentedViewController == nil else { return false }
+
+        if gestureRecognizer === showChromeGesture {
+            return isScanChromeHidden && touch.location(in: view).y >= view.bounds.maxY - 160
+        }
+        if gestureRecognizer === hideChromeGesture {
+            guard !isScanChromeHidden else { return false }
+            var touchedView = touch.view
+            while let current = touchedView {
+                if current is PlaybackPanelView { return true }
+                touchedView = current.superview
+            }
+        }
+        return false
+    }
 }
 
 extension ViewController: RPPreviewViewControllerDelegate {

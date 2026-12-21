@@ -1,6 +1,6 @@
 import UIKit
 
-/// Playback chrome: record control bar and "now playing" sheet. Touches pass through elsewhere.
+/// Playback controls; touches pass through elsewhere.
 final class PlaybackPanelView: UIView {
 
     var onTogglePlay: (() -> Void)?
@@ -11,14 +11,10 @@ final class PlaybackPanelView: UIView {
     private let recordRed = UIColor(red: 255 / 255, green: 59 / 255, blue: 48 / 255, alpha: 1)
     private let barPause = UIButton(type: .custom)
     private let barMute = UIButton(type: .custom)
-    private let sheetPause = UIButton(type: .custom)
-    private let sheetMute = UIButton(type: .custom)
     private let recordButton = UIButton(type: .custom)
     private let recordDot = UIView()
-    private let titleLabel = UILabel()
-    private let subtitleLabel = UILabel()
     private let controlBar = UIView()
-    private let sheet = UIView()
+    private var isVisible = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -36,22 +32,21 @@ final class PlaybackPanelView: UIView {
         return hit === self ? nil : hit
     }
 
-    func setInfo(title: String, subtitle: String?) {
-        titleLabel.text = title
-        subtitleLabel.text = subtitle
-        subtitleLabel.isHidden = subtitle == nil
-    }
-
     func setPlaying(_ playing: Bool) {
         let name = playing ? "pause" : "play.fill"
 
-        [barPause, sheetPause].forEach { setIcon($0, name) }
+        setIcon(barPause, name)
     }
 
     func setMuted(_ muted: Bool) {
         let name = muted ? "speaker.slash" : "speaker.wave.2"
 
-        [barMute, sheetMute].forEach { setIcon($0, name) }
+        setIcon(barMute, name)
+    }
+
+    func setAutoplaySoundEnabled(_ enabled: Bool) {
+        barMute.alpha = enabled ? 0.4 : 1
+        barMute.accessibilityHint = enabled ? "Autoplay sound is enabled. Double-tap for details." : nil
     }
 
     func setRecording(_ recording: Bool) {
@@ -62,51 +57,51 @@ final class PlaybackPanelView: UIView {
     }
 
     func setVisible(_ visible: Bool) {
+        isVisible = visible
         isHidden = false
-        UIView.animate(withDuration: 0.4, animations: {
-            self.controlBar.alpha = visible ? 1 : 0
-            self.sheet.alpha = visible ? 1 : 0
-            self.sheet.transform = visible ? .identity : CGAffineTransform(translationX: 0, y: 40)
+        isUserInteractionEnabled = visible
+        UIView.animate(withDuration: 0.4, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction], animations: {
+            let offset = self.controlBar.bounds.height + self.safeAreaInsets.bottom + 16
+            self.controlBar.transform = visible ? .identity : CGAffineTransform(translationX: 0, y: offset)
         }, completion: { _ in
-            self.isHidden = !visible
+            self.isHidden = !self.isVisible
         })
     }
 
     private func setup() {
         isHidden = true
-        controlBar.alpha = 0
-        sheet.alpha = 0
+        controlBar.transform = CGAffineTransform(translationX: 0, y: 200)
 
         setupControlBar()
-        setupSheet()
         setMuted(false)
         setPlaying(true)
 
-        [controlBar, sheet].forEach {
-            $0.translatesAutoresizingMaskIntoConstraints = false
-            addSubview($0)
-        }
+        controlBar.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(controlBar)
 
         NSLayoutConstraint.activate([
-            sheet.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-            sheet.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
-            sheet.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
-            sheet.heightAnchor.constraint(equalToConstant: 101),
             controlBar.centerXAnchor.constraint(equalTo: centerXAnchor),
-            controlBar.bottomAnchor.constraint(equalTo: sheet.topAnchor, constant: -16),
+            controlBar.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -16),
             controlBar.widthAnchor.constraint(equalToConstant: 300),
-            controlBar.heightAnchor.constraint(equalToConstant: 94)
+            controlBar.heightAnchor.constraint(equalToConstant: 116)
         ])
     }
 
     private func setupControlBar() {
-        let glass = pinnedGlass(in: controlBar, cornerRadius: 47)
+        let glass = pinnedGlass(in: controlBar, cornerRadius: 58)
 
         controlBar.layer.shadowColor = UIColor.black.cgColor
         controlBar.layer.shadowOpacity = 0.3
         controlBar.layer.shadowOffset = CGSize(width: 0, height: 4)
         controlBar.layer.shadowRadius = 12
         _ = glass
+
+        let grabber = UIView()
+        grabber.translatesAutoresizingMaskIntoConstraints = false
+        grabber.isUserInteractionEnabled = false
+        grabber.backgroundColor = UIColor(white: 1, alpha: 0.7)
+        grabber.layer.cornerRadius = 2
+        controlBar.addSubview(grabber)
 
         let ring = UIView()
         ring.isUserInteractionEnabled = false
@@ -139,17 +134,21 @@ final class PlaybackPanelView: UIView {
 
         NSLayoutConstraint.activate([
             recordButton.centerXAnchor.constraint(equalTo: controlBar.centerXAnchor),
-            recordButton.centerYAnchor.constraint(equalTo: controlBar.centerYAnchor),
+            recordButton.centerYAnchor.constraint(equalTo: controlBar.centerYAnchor, constant: 4),
             recordButton.widthAnchor.constraint(equalToConstant: 72),
             recordButton.heightAnchor.constraint(equalToConstant: 72),
+            grabber.centerXAnchor.constraint(equalTo: controlBar.centerXAnchor),
+            grabber.topAnchor.constraint(equalTo: controlBar.topAnchor, constant: 10),
+            grabber.widthAnchor.constraint(equalToConstant: 36),
+            grabber.heightAnchor.constraint(equalToConstant: 4),
             recordDot.centerXAnchor.constraint(equalTo: recordButton.centerXAnchor),
             recordDot.centerYAnchor.constraint(equalTo: recordButton.centerYAnchor),
             recordDot.widthAnchor.constraint(equalToConstant: 56),
             recordDot.heightAnchor.constraint(equalToConstant: 56),
             barPause.centerXAnchor.constraint(equalTo: controlBar.leadingAnchor, constant: 39),
-            barPause.centerYAnchor.constraint(equalTo: controlBar.centerYAnchor),
+            barPause.centerYAnchor.constraint(equalTo: recordButton.centerYAnchor),
             barMute.centerXAnchor.constraint(equalTo: controlBar.trailingAnchor, constant: -39),
-            barMute.centerYAnchor.constraint(equalTo: controlBar.centerYAnchor)
+            barMute.centerYAnchor.constraint(equalTo: recordButton.centerYAnchor)
         ])
         NSLayoutConstraint.activate(ring.edgeAnchors(to: recordButton))
 
@@ -157,71 +156,6 @@ final class PlaybackPanelView: UIView {
             $0.widthAnchor.constraint(equalToConstant: 44).isActive = true
             $0.heightAnchor.constraint(equalToConstant: 44).isActive = true
         }
-    }
-
-    private func setupSheet() {
-        _ = pinnedGlass(in: sheet, cornerRadius: 36)
-
-        sheet.layer.shadowColor = UIColor.black.cgColor
-        sheet.layer.shadowOpacity = 0.3
-        sheet.layer.shadowOffset = CGSize(width: 0, height: 4)
-        sheet.layer.shadowRadius = 12
-
-        let handle = UIView()
-        handle.backgroundColor = UIColor(white: 1, alpha: 0.35)
-        handle.layer.cornerRadius = 2
-
-        let thumb = GradientThumbView()
-        thumb.layer.cornerRadius = 8
-        thumb.clipsToBounds = true
-
-        let kicker = UILabel()
-        kicker.attributedText = NSAttributedString(string: "NOW PLAYING · AR", attributes: [
-            .font: UIFont.systemFont(ofSize: 11, weight: .regular),
-            .foregroundColor: UIColor(white: 1, alpha: 0.7),
-            .kern: 1.8
-        ])
-
-        titleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
-        titleLabel.textColor = primary
-        subtitleLabel.font = .systemFont(ofSize: 13, weight: .regular)
-        subtitleLabel.textColor = UIColor(white: 1, alpha: 0.6)
-
-        let texts = UIStackView(arrangedSubviews: [kicker, titleLabel, subtitleLabel])
-        texts.axis = .vertical
-        texts.spacing = 2
-
-        sheetPause.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
-        sheetPause.accessibilityLabel = "Pause or play"
-        sheetMute.addTarget(self, action: #selector(muteTapped), for: .touchUpInside)
-        sheetMute.accessibilityLabel = "Mute or unmute"
-
-        [handle, thumb, texts, sheetPause, sheetMute].forEach {
-            $0.translatesAutoresizingMaskIntoConstraints = false
-            sheet.addSubview($0)
-        }
-
-        NSLayoutConstraint.activate([
-            handle.topAnchor.constraint(equalTo: sheet.topAnchor, constant: 8),
-            handle.centerXAnchor.constraint(equalTo: sheet.centerXAnchor),
-            handle.widthAnchor.constraint(equalToConstant: 36),
-            handle.heightAnchor.constraint(equalToConstant: 4),
-            thumb.leadingAnchor.constraint(equalTo: sheet.leadingAnchor, constant: 17),
-            thumb.centerYAnchor.constraint(equalTo: sheet.centerYAnchor, constant: 4),
-            thumb.widthAnchor.constraint(equalToConstant: 48),
-            thumb.heightAnchor.constraint(equalToConstant: 64),
-            texts.leadingAnchor.constraint(equalTo: thumb.trailingAnchor, constant: 12),
-            texts.centerYAnchor.constraint(equalTo: thumb.centerYAnchor),
-            texts.trailingAnchor.constraint(lessThanOrEqualTo: sheetPause.leadingAnchor, constant: -8),
-            sheetMute.trailingAnchor.constraint(equalTo: sheet.trailingAnchor, constant: -16),
-            sheetMute.centerYAnchor.constraint(equalTo: thumb.centerYAnchor),
-            sheetMute.widthAnchor.constraint(equalToConstant: 44),
-            sheetMute.heightAnchor.constraint(equalToConstant: 44),
-            sheetPause.trailingAnchor.constraint(equalTo: sheetMute.leadingAnchor, constant: 4),
-            sheetPause.centerYAnchor.constraint(equalTo: thumb.centerYAnchor),
-            sheetPause.widthAnchor.constraint(equalToConstant: 44),
-            sheetPause.heightAnchor.constraint(equalToConstant: 44)
-        ])
     }
 
     private func pinnedGlass(in container: UIView, cornerRadius: CGFloat) -> UIVisualEffectView {
@@ -259,23 +193,5 @@ private extension UIView {
          trailingAnchor.constraint(equalTo: other.trailingAnchor),
          topAnchor.constraint(equalTo: other.topAnchor),
          bottomAnchor.constraint(equalTo: other.bottomAnchor)]
-    }
-}
-
-/// Dark-to-gold placeholder for the artwork thumbnail.
-private final class GradientThumbView: UIView {
-
-    override class var layerClass: AnyClass { CAGradientLayer.self }
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-
-        let gradient = layer as? CAGradientLayer
-        gradient?.colors = [UIColor(red: 0.16, green: 0.15, blue: 0.14, alpha: 1).cgColor,
-                            UIColor(red: 0.78, green: 0.62, blue: 0.36, alpha: 1).cgColor]
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
     }
 }

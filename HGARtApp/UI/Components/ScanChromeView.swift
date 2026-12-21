@@ -9,6 +9,7 @@ final class ScanChromeView: UIView {
     private static let iconTag = 101
     private lazy var flashButton = makeButton(icon: "IconFlash")
     private let primary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 1)
+    private var topControls: [UIView] = []
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -26,6 +27,27 @@ final class ScanChromeView: UIView {
         return hit === self ? nil : hit
     }
 
+    func setInterfaceHidden(_ hidden: Bool) {
+        isUserInteractionEnabled = !hidden
+        accessibilityElementsHidden = hidden
+
+        let topOffset = safeAreaInsets.top + 100
+        let bottomOffset = max(bounds.width, bounds.height) + 100
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            for element in self.subviews {
+                let offset: CGFloat
+                if self.topControls.contains(where: { $0 === element }) {
+                    offset = -topOffset
+                } else if element is PlaybackPanelView {
+                    offset = self.safeAreaInsets.bottom + 160
+                } else {
+                    offset = bottomOffset
+                }
+                element.transform = hidden ? CGAffineTransform(translationX: 0, y: offset) : .identity
+            }
+        }
+    }
+
     private func setup() {
         let info = makeButton(icon: "IconInfo")
         info.addTarget(self, action: #selector(infoTapped), for: .touchUpInside)
@@ -36,7 +58,8 @@ final class ScanChromeView: UIView {
 
         let logo = makeLogo()
 
-        [info, flashButton, logo].forEach(addSubview)
+        topControls = [info, flashButton, logo]
+        topControls.forEach(addSubview)
 
         NSLayoutConstraint.activate([
             info.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),

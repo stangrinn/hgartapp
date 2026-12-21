@@ -3,6 +3,7 @@ import UIKit
 import ARKit
 import SceneKit
 import SpriteKit
+import AVFoundation
 
 class ARSceneManager: NSObject, ARSCNViewDelegate {
     
@@ -63,8 +64,29 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
     }
 
     @MainActor
+    func pauseForArtworkInfo(targetID: String) {
+        videoManager.pauseForArtworkInfo(targetID: targetID)
+    }
+
+    @MainActor
+    func resumeAfterArtworkInfo() {
+        videoManager.resumeAfterArtworkInfo()
+    }
+
+    @MainActor
     var isDisplayingArtwork: Bool {
         videoManager.isDisplayingArtwork
+    }
+
+    @MainActor
+    var currentArtwork: (ARTarget, AVQueuePlayer)? {
+        videoManager.currentArtwork
+    }
+
+    @MainActor
+    var onArtworkChanged: ((ARTarget, AVQueuePlayer) -> Void)? {
+        get { videoManager.onArtworkChanged }
+        set { videoManager.onArtworkChanged = newValue }
     }
 
     func setTargets(_ targets: [ARTarget]) {

@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>We use the camera to view AR content that is placed on top of HG AR Arts.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save artwork videos to your photo library.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Baloo-Regular.ttf</string>

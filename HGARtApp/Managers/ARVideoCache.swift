@@ -8,6 +8,7 @@ enum ARVideoCache {
         case downloadFailed(statusCode: Int)
         case emptyDownload
         case cacheDirectoryUnavailable
+        case cacheFileUnavailable
 
         var errorDescription: String? {
             switch self {
@@ -21,6 +22,8 @@ enum ARVideoCache {
                 return "The downloaded video file is empty."
             case .cacheDirectoryUnavailable:
                 return "The video cache directory is unavailable."
+            case .cacheFileUnavailable:
+                return "The downloaded video is unavailable."
             }
         }
     }
@@ -32,6 +35,20 @@ enum ARVideoCache {
         }
 
         return fileURL
+    }
+
+    static func localURL(for remoteURL: URL, revision: String?) async throws -> URL {
+        if let cached = cachedURL(for: remoteURL, revision: revision) { return cached }
+        do {
+            try await download(remoteURL, revision: revision)
+        } catch {
+            if let cached = cachedURL(for: remoteURL, revision: revision) { return cached }
+            throw error
+        }
+        guard let cached = cachedURL(for: remoteURL, revision: revision) else {
+            throw CacheError.cacheFileUnavailable
+        }
+        return cached
     }
 
     static func download(_ remoteURL: URL, revision: String?) async throws {

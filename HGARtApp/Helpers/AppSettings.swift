@@ -3,6 +3,17 @@ import Foundation
 enum AppSettings {
 
     private static let autoplaySoundKey = "autoplaySound"
+    private static let savedArtworkIDsKey = "savedArtworkIDs"
+
+    static func isArtworkSaved(_ id: String) -> Bool {
+        UserDefaults.standard.stringArray(forKey: savedArtworkIDsKey)?.contains(id) ?? false
+    }
+
+    static func markArtworkSaved(_ id: String) {
+        var ids = Set(UserDefaults.standard.stringArray(forKey: savedArtworkIDsKey) ?? [])
+        ids.insert(id)
+        UserDefaults.standard.set(ids.sorted(), forKey: savedArtworkIDsKey)
+    }
 
     /// Start every artwork video with sound on instead of muted.
     static var autoplaySound: Bool {
