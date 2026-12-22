@@ -30,13 +30,14 @@ private final class ArtworkSheetView: UIView {
 
 final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
     private enum Style {
-        static let primary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 1)
-        static let secondary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 0.62)
-        static let stroke = UIColor(white: 1, alpha: 0.14)
+        static let primary = AppTheme.primary
+        static let secondary = AppTheme.secondary
+        static let stroke = AppTheme.stroke
     }
 
     var onClose: (() -> Void)?
     var onExpand: ((String) -> Void)?
+    var onCollapse: (() -> Void)?
     var onSave: ((ARTarget) -> Void)?
     var onShare: ((ARTarget, UIView) -> Void)?
     var onWebsite: (() -> Void)?
@@ -101,13 +102,8 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
         sheet.layer.shadowRadius = 20
         addSubview(sheet)
 
-        let glass = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+        let glass = SheetGlassView()
         glass.translatesAutoresizingMaskIntoConstraints = false
-        glass.clipsToBounds = true
-        glass.layer.cornerRadius = 34
-        glass.layer.borderWidth = 1
-        glass.layer.borderColor = Style.stroke.cgColor
-        glass.contentView.backgroundColor = UIColor(white: 0, alpha: 0.55)
         sheet.addSubview(glass)
 
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -254,7 +250,7 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
         let area = UIView()
         area.heightAnchor.constraint(equalToConstant: 20).isActive = true
         let grabber = UIView()
-        grabber.backgroundColor = UIColor(white: 1, alpha: 0.3)
+        grabber.backgroundColor = AppTheme.grabber
         grabber.layer.cornerRadius = 2.5
         grabber.translatesAutoresizingMaskIntoConstraints = false
         area.addSubview(grabber)
@@ -268,7 +264,7 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
     }
 
     private func makeHeader() -> UIView {
-        thumbnail.backgroundColor = UIColor(white: 1, alpha: 0.12)
+        thumbnail.backgroundColor = AppTheme.controlFill
         thumbnail.contentMode = .scaleAspectFill
         thumbnail.clipsToBounds = true
         thumbnail.layer.cornerRadius = 8
@@ -292,10 +288,10 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
         slider.minimumValue = 0
         slider.maximumValue = 1
         slider.minimumTrackTintColor = Style.primary
-        slider.maximumTrackTintColor = UIColor(white: 1, alpha: 0.3)
-        slider.thumbTintColor = Style.primary
+        slider.maximumTrackTintColor = AppTheme.grabber
+        slider.thumbTintColor = .white
         let thumb = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).image { _ in
-            Style.primary.setFill()
+            UIColor.white.setFill()
             UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 12, height: 12)).fill()
         }
         slider.setThumbImage(thumb, for: .normal)
@@ -331,7 +327,7 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
     }
 
     private func configureTile(_ button: UIButton, title: String, symbol: String, action: Selector) {
-        button.backgroundColor = UIColor(white: 1, alpha: 0.12)
+        button.backgroundColor = AppTheme.controlFill
         button.layer.cornerRadius = 12
         button.heightAnchor.constraint(equalToConstant: 72).isActive = true
         button.accessibilityLabel = title
@@ -369,7 +365,7 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
         productButton.heightAnchor.constraint(equalToConstant: 50).isActive = true
         productButton.setAttributedTitle(NSAttributedString(string: "REGISTER INTEREST", attributes: [
             .font: UIFont(name: "Orbitron-Medium", size: 12) ?? UIFont.systemFont(ofSize: 12, weight: .medium),
-            .foregroundColor: UIColor(white: 0.06, alpha: 1),
+            .foregroundColor: AppTheme.onPrimary,
             .kern: 2
         ]), for: .normal)
         productButton.addTarget(self, action: #selector(productTapped), for: .touchUpInside)
@@ -416,7 +412,7 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
         soundSwitch.isUserInteractionEnabled = false
         soundSwitch.onTintColor = Style.primary
         soundSwitch.setOn(AppSettings.autoplaySound, animated: false)
-        soundSwitch.thumbTintColor = soundSwitch.isOn ? UIColor(white: 0.06, alpha: 1) : nil
+        soundSwitch.thumbTintColor = soundSwitch.isOn ? AppTheme.onPrimary : nil
         let row = UIButton(type: .custom)
         configureRow(row, icon: "IconSound", title: "Autoplay sound", action: #selector(soundTapped), accessory: soundSwitch)
         row.accessibilityValue = soundSwitch.isOn ? "On" : "Off"
@@ -599,7 +595,7 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
 
     @objc private func soundTapped(_ sender: UIButton) {
         soundSwitch.setOn(!soundSwitch.isOn, animated: true)
-        soundSwitch.thumbTintColor = soundSwitch.isOn ? UIColor(white: 0.06, alpha: 1) : nil
+        soundSwitch.thumbTintColor = soundSwitch.isOn ? AppTheme.onPrimary : nil
         sender.accessibilityValue = soundSwitch.isOn ? "On" : "Off"
         AppSettings.autoplaySound = soundSwitch.isOn
         onAutoplaySoundChanged?()
@@ -627,19 +623,25 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
         case .ended:
             let velocity = gesture.velocity(in: self).y
             if offset > 80 || velocity > 800 {
-                onClose?()
-            } else {
-                if !expanded && (offset < -60 || velocity < -800) {
-                    expanded = true
-                    scrollView.isScrollEnabled = true
-                    onExpand?(target.id)
+                if expanded {
+                    expanded = false
+                    scrollView.isScrollEnabled = false
+                    scrollView.setContentOffset(.zero, animated: false)
+                    onCollapse?()
+                } else {
+                    onClose?()
+                    return
                 }
-                dragHeight = nil
-                setNeedsLayout()
-                UIView.animate(withDuration: 0.25) {
-                    self.sheet.transform = .identity
-                    self.layoutIfNeeded()
-                }
+            } else if !expanded && (offset < -60 || velocity < -800) {
+                expanded = true
+                scrollView.isScrollEnabled = true
+                onExpand?(target.id)
+            }
+            dragHeight = nil
+            setNeedsLayout()
+            UIView.animate(withDuration: 0.25) {
+                self.sheet.transform = .identity
+                self.layoutIfNeeded()
             }
         case .cancelled, .failed:
             dragHeight = nil

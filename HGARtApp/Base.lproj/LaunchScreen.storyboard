@@ -23,11 +23,11 @@
                             </imageView>
                             <view userInteractionEnabled="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="tr1-03-ccc">
                                 <rect key="frame" x="136.5" y="477.66666666666669" width="120" height="3"/>
-                                <color key="backgroundColor" white="1" alpha="0.29999999999999999" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                <color key="backgroundColor" name="LaunchTrack"/>
                             </view>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="6Tk-OE-BBY"/>
-                        <color key="backgroundColor" red="0.058823529411764705" green="0.058823529411764705" blue="0.062745098039215685" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <color key="backgroundColor" name="LaunchBackground"/>
                         <constraints>
                             <constraint firstItem="lg1-01-aaa" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="c01"/>
                             <constraint firstItem="lg1-01-aaa" firstAttribute="top" secondItem="Ze5-6b-2t3" secondAttribute="centerY" constant="-86" id="c02"/>
@@ -48,5 +48,11 @@
     <resources>
         <image name="LaunchLogo" width="302" height="70"/>
         <image name="LaunchOverline" width="134" height="14"/>
+        <namedColor name="LaunchBackground">
+            <color red="0.969" green="0.969" blue="0.961" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+        <namedColor name="LaunchTrack">
+            <color red="0.059" green="0.059" blue="0.063" alpha="0.2" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
     </resources>
 </document>

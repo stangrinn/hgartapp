@@ -1,18 +1,9 @@
 {
   "targets": [
     {
-      "id": "the-fool",
-      "name": "The Fool",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/06/fool__preview.png",
-      "videoUrl": "https://dev.helenagrinshpun.art/assets/source/4e/fool_1810x2418.mp4",
-      "physicalWidth": 0.42,
-      "videoRevision": "1",
-      "enabled": true
-    },
-    {
       "id": "the-magician",
       "name": "The Magician",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/69/magician__preview.png",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/d1/01-the-magician-tarot-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/62/01-the-magician-tarot-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -20,18 +11,9 @@
       "productUrl": "https://dev.helenagrinshpun.art/product/the-magician"
     },
     {
-      "id": "the-empress",
-      "name": "The Empress",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/9e/3.the-empress-1080x1527__preview.png",
-      "videoUrl": "https://dev.helenagrinshpun.art/assets/source/2b/3.the-empress-1080x1527.mp4",
-      "physicalWidth": 0.42,
-      "videoRevision": "1",
-      "enabled": true
-    },
-    {
       "id": "the-emperor",
       "name": "The Emperor",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/f2/emperor__preview.png",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/6b/04-the-emperor-tarot-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/a6/04-the-emperor-tarot-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -41,7 +23,7 @@
     {
       "id": "the-high-priestess",
       "name": "The High Priestess",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/4a/2.the-high-priestess-trigger-1810x2418__preview.png",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/11/02-the-high-priestess-tarot-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/1f/02-the-high-priestess-tarot-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -51,7 +33,7 @@
     {
       "id": "the-hierophant",
       "name": "The Hierophant",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/fa/5.the-hierophant-trigger-1810x2418__preview.png",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/53/05-the-hierophant-tarot-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/97/05-the-hierophant-tarot-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -61,7 +43,7 @@
     {
       "id": "the-lovers",
       "name": "The Lovers",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/96/6.the-lovers-trigger-1810x2418__preview.png",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/71/06-the-lovers-tarot-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/53/06-the-lovers-tarot-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -71,7 +53,7 @@
     {
       "id": "the-chariot",
       "name": "The Chariot",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/a6/7.the-chariot-trigger-1810x2418__preview.png",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/54/07-the-chariot-tarot-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/86/07-the-chariot-tarot-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -81,7 +63,7 @@
     {
       "id": "the-justice",
       "name": "The Justice",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/1a/8.justice-trigger-1810x2418__preview.png",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/67/08-justice-tarot-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/93/08-justice-tarot-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -91,7 +73,7 @@
     {
       "id": "the-hermit",
       "name": "The Hermit",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/42/9.the-hermit-trigger-1810x2418__preview.png",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/7d/09-the-hermit-tarot-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/2f/09-the-hermit-tarot-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -101,7 +83,7 @@
     {
       "id": "the-strength",
       "name": "The Strength",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/9b/11.strength-trigger-1810x2418__preview.png",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/ad/11-strength-tarot-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/e8/11-strength-tarot-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -111,7 +93,7 @@
     {
       "id": "the-devil",
       "name": "The Devil",
-      "imageUrl": "https://helenagrinshpun.art/assets/preview/50/15.the-devil-trigger-1810x2418__preview.png",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/8c/15-the-devil-tarot-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/e7/15-the-devil-tarot-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -121,7 +103,7 @@
     {
       "id": "woman-of-silence",
       "name": "The Woman of Silence",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/84/01-woman-of-silence-moon-women-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/5e/01-woman-of-silence-moon-women-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/7b/01-woman-of-silence-moon-women-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -131,7 +113,7 @@
     {
       "id": "birth-of-flow",
       "name": "Birth of Flow",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/bb/birth-of-flow-between-skins-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/c1/birth-of-flow-between-skins-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/68/birth-of-flow-between-skins-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -141,7 +123,7 @@
     {
       "id": "the-ride",
       "name": "The Ride",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/34/the-ride-dark-fairy-tale-helena-grinshpun__02.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/38/the-ride-dark-fairy-tale-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/8f/the-ride-dark-fairy-tale-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -151,7 +133,7 @@
     {
       "id": "woman-of-fullness",
       "name": "Woman of Fullness",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/5c/05-woman-of-fullness-moon-women-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/c0/05-woman-of-fullness-moon-women-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/13/05-woman-of-fullness-moon-women-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -161,7 +143,7 @@
     {
       "id": "perception",
       "name": "Perception",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/06/perception-dark-fairy-tale-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/15/perception-dark-fairy-tale-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/45/perception-dark-fairy-tale-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -171,7 +153,7 @@
     {
       "id": "the-fairy-tale-shell",
       "name": "The Fairy Tale Shell",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/ba/the-fairy-tale-shell-dark-fairy-tale-helena-grinshpun__02.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/99/the-fairy-tale-shell-dark-fairy-tale-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/77/the-fairy-tale-shell-dark-fairy-tale-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -181,7 +163,7 @@
     {
       "id": "the-calling-moon",
       "name": "The Calling Moon",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/5e/the-calling-moon-dark-fairy-tale-helena-grinshpun__02.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/75/the-calling-moon-dark-fairy-tale-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/89/the-calling-moon-dark-fairy-tale-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -191,7 +173,7 @@
     {
       "id": "woman-of-memory",
       "name": "Woman of Memory",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/82/07-woman-of-memory-moon-women-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/7c/07-woman-of-memory-moon-women-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/52/07-woman-of-memory-moon-women-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -201,7 +183,7 @@
     {
       "id": "the-shape-i-made",
       "name": "The Shape I Made",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/03/the-shape-i-made-between-skins-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/b1/the-shape-i-made-between-skins-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/4c/the-shape-i-made-between-skins-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -211,7 +193,7 @@
     {
       "id": "christmas-dance",
       "name": "Christmas Dance",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/0c/christmas-dance-dark-fairy-tale-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/8f/christmas-dance-dark-fairy-tale-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/07/christmas-dance-dark-fairy-tale-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -221,7 +203,7 @@
     {
       "id": "woman-of-call",
       "name": "Woman of Call",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/34/02-woman-of-call-moon-women-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/ca/02-woman-of-call-moon-women-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/da/02-woman-of-call-moon-women-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -231,7 +213,7 @@
     {
       "id": "woman-of-awakening",
       "name": "Woman of Awakening",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/02/03-woman-of-awakening-moon-women-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/75/03-woman-of-awakening-moon-women-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/93/03-woman-of-awakening-moon-women-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -241,7 +223,7 @@
     {
       "id": "woman-of-waiting",
       "name": "Woman of Waiting",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/97/04-woman-of-waiting-moon-women-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/49/04-woman-of-waiting-moon-women-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/d1/04-woman-of-waiting-moon-women-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -251,7 +233,7 @@
     {
       "id": "woman-of-acceptance",
       "name": "Woman of Acceptance",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/52/06-woman-of-acceptance-moon-women-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/e9/06-woman-of-acceptance-moon-women-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/f3/06-woman-of-acceptance-moon-women-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -261,7 +243,7 @@
     {
       "id": "woman-of-dreams",
       "name": "Woman of Dreams",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/c3/08-woman-of-dreams-moon-women-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/52/08-woman-of-dreams-moon-women-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/fa/08-woman-of-dreams-moon-women-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -271,7 +253,7 @@
     {
       "id": "the-watcher",
       "name": "The Watcher",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/07/the-watcher-between-skins-helena-grinshpun__02.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/96/the-watcher-between-skins-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/5d/the-watcher-between-skins-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -281,7 +263,7 @@
     {
       "id": "the-thread",
       "name": "The Thread",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/5f/the-thread-between-skins-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/4a/the-thread-between-skins-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/2e/the-thread-between-skins-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -291,7 +273,7 @@
     {
       "id": "unseen",
       "name": "Unseen",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/56/unseen-between-skins-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/a0/unseen-between-skins-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/75/unseen-between-skins-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -301,7 +283,7 @@
     {
       "id": "she-just-was",
       "name": "She Just Was",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/c3/she-just-was-between-skins-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/76/she-just-was-between-skins-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/16/she-just-was-between-skins-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -311,7 +293,7 @@
     {
       "id": "change-of-plans",
       "name": "Change of Plans",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/8e/change-of-plans-dark-fairy-tale-helena-grinshpun__02.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/43/change-of-plans-dark-fairy-tale-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/57/change-of-plans-dark-fairy-tale-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -321,7 +303,7 @@
     {
       "id": "cuckoo-clock",
       "name": "Cuckoo Clock",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/cc/cuckoo-clock-dark-fairy-tale-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/c4/cuckoo-clock-dark-fairy-tale-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/3b/cuckoo-clock-dark-fairy-tale-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -331,7 +313,7 @@
     {
       "id": "dancing-on-the-roof",
       "name": "Dancing on the Roof",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/ab/dancing-on-the-roof-dark-fairy-tale-helena-grinshpun__02.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/a9/dancing-on-the-roof-dark-fairy-tale-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/16/dancing-on-the-roof-dark-fairy-tale-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -341,7 +323,7 @@
     {
       "id": "quiet-calling",
       "name": "Quiet Calling",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/38/quiet-calling-dark-fairy-tale-helena-grinshpun__02.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/89/quiet-calling-dark-fairy-tale-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/16/quiet-calling-dark-fairy-tale-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",
@@ -351,7 +333,7 @@
     {
       "id": "becoming",
       "name": "Becoming",
-      "imageUrl": "https://dev.helenagrinshpun.art/assets/source/34/becoming-dark-fairy-tale-helena-grinshpun.jpg",
+      "imageUrl": "https://dev.helenagrinshpun.art/assets/preview/65/becoming-dark-fairy-tale-helena-grinshpun__preview.png",
       "videoUrl": "https://dev.helenagrinshpun.art/assets/source/50/becoming-dark-fairy-tale-helena-grinshpun-mobile.mp4",
       "physicalWidth": 0.42,
       "videoRevision": "1",

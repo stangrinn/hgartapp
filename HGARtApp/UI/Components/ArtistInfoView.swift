@@ -4,10 +4,10 @@ import UIKit
 final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
 
     private enum Style {
-        static let primary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 1)
-        static let onPrimary = UIColor(red: 15 / 255, green: 15 / 255, blue: 17 / 255, alpha: 1)
-        static let secondary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 0.62)
-        static let stroke = UIColor(white: 1, alpha: 0.14)
+        static let primary = AppTheme.primary
+        static let onPrimary = AppTheme.onPrimary
+        static let secondary = AppTheme.secondary
+        static let stroke = AppTheme.stroke
     }
 
     var onBack: (() -> Void)?
@@ -15,7 +15,7 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
 
     private let backdrop = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
     private let sheet = UIView()
-    private let glass = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    private let glass = SheetGlassView()
     private let grabberArea = UIView()
     private let scrollView = UIScrollView()
 
@@ -48,15 +48,10 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
         addSubview(sheet)
 
         glass.translatesAutoresizingMaskIntoConstraints = false
-        glass.clipsToBounds = true
-        glass.layer.cornerRadius = 34
-        glass.layer.borderWidth = 1
-        glass.layer.borderColor = Style.stroke.cgColor
-        glass.contentView.backgroundColor = UIColor(white: 0, alpha: 0.55)
         sheet.addSubview(glass)
 
         let grabber = UIView()
-        grabber.backgroundColor = UIColor(white: 1, alpha: 0.3)
+        grabber.backgroundColor = AppTheme.grabber
         grabber.layer.cornerRadius = 2.5
         grabber.translatesAutoresizingMaskIntoConstraints = false
         grabberArea.addSubview(grabber)
@@ -243,7 +238,7 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
 
     private func makeSocialLinks() -> UIStackView {
         let buttons = ["Instagram", "Facebook", "LinkedIn"].map { title -> UIButton in
-            let button = UIButton(type: .custom)
+            let button = SheetBorderButton(type: .custom)
             button.setAttributedTitle(
                 NSAttributedString(string: title.uppercased(), attributes: [
                     .font: orbitronFont(size: 12, weight: "Orbitron-Medium"),
@@ -252,10 +247,9 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
                 ]),
                 for: .normal
             )
-            button.backgroundColor = UIColor(white: 1, alpha: 0.12)
+            button.backgroundColor = AppTheme.controlFill
             button.layer.cornerRadius = 25
             button.layer.borderWidth = 1
-            button.layer.borderColor = Style.stroke.cgColor
             button.heightAnchor.constraint(equalToConstant: 50).isActive = true
             button.isUserInteractionEnabled = false
             button.accessibilityLabel = title
@@ -272,7 +266,7 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
     }
 
     private func makeActionButton(title: String, style: ActionButtonStyle, icon: String? = nil) -> UIButton {
-        let button = UIButton(type: .custom)
+        let button = SheetBorderButton(type: .custom)
         button.heightAnchor.constraint(equalToConstant: 50).isActive = true
         button.layer.cornerRadius = 25
         button.accessibilityLabel = title
@@ -282,7 +276,6 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
             button.backgroundColor = Style.primary
         } else {
             button.layer.borderWidth = 1
-            button.layer.borderColor = Style.stroke.cgColor
         }
 
         let labelColor = style == .filled ? Style.onPrimary : Style.primary

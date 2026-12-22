@@ -4,9 +4,9 @@ import UIKit
 final class LaunchLoaderView: UIView {
 
     private enum Style {
-        static let background = UIColor(red: 15 / 255, green: 15 / 255, blue: 16 / 255, alpha: 1)
-        static let primary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 1)
-        static let track = UIColor(white: 1, alpha: 0.3)
+        static let background = AppTheme.canvas
+        static let primary = AppTheme.primary
+        static let track = AppTheme.grabber
         static let markSize = CGSize(width: 75.245, height: 34.876)
         static let barSize = CGSize(width: 120, height: 3)
     }
@@ -50,14 +50,17 @@ final class LaunchLoaderView: UIView {
         barContainer.clipsToBounds = true
         barContainer.translatesAutoresizingMaskIntoConstraints = false
 
-        fillLayer.backgroundColor = Style.primary.cgColor
+        fillLayer.backgroundColor = Style.primary.resolvedColor(with: traitCollection).cgColor
         fillLayer.cornerRadius = Style.barSize.height / 2
         fillLayer.frame = CGRect(x: 0, y: 0, width: 0, height: Style.barSize.height)
         barContainer.layer.addSublayer(fillLayer)
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: LaunchLoaderView, _) in
+            view.fillLayer.backgroundColor = Style.primary.resolvedColor(with: view.traitCollection).cgColor
+        }
 
         let percent = makeLabel(text: "0%", size: 9, kern: 1.5)
         percent.translatesAutoresizingMaskIntoConstraints = false
-        percent.textColor = UIColor(white: 1, alpha: 0.45)
+        percent.textColor = AppTheme.secondary
         percent.textAlignment = .center
         percentLabel = percent
 
@@ -122,7 +125,7 @@ final class LaunchLoaderView: UIView {
                 .font: UIFont(name: "Orbitron-Regular", size: 9)
                     ?? UIFont(name: "Orbitron", size: 9)
                     ?? UIFont.systemFont(ofSize: 9),
-                .foregroundColor: UIColor(white: 1, alpha: 0.45),
+                .foregroundColor: AppTheme.secondary,
                 .kern: 1.5
             ]
         )

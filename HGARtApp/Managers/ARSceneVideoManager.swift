@@ -84,6 +84,7 @@ class ARSceneVideoManager {
 
     var onPlaybackStateChange: ((PlayerObserver.State) -> Void)?
     var onArtworkChanged: ((ARTarget, AVQueuePlayer) -> Void)?
+    var onManualPauseChanged: ((Bool) -> Void)?
 
     var currentArtwork: (ARTarget, AVQueuePlayer)? {
         guard let id = currentAnchorID, let target = targetsByAnchor[id],
@@ -233,6 +234,7 @@ class ARSceneVideoManager {
             lastActiveTargetID = target.id
         }
         currentAnchorID = anchorID
+        onManualPauseChanged?(isManuallyPaused)
         controls.updateMuteIcon(isMuted: player.isMuted)
         if let target = targetsByAnchor[anchorID] {
             onArtworkChanged?(target, player)
@@ -243,12 +245,19 @@ class ARSceneVideoManager {
     private func clearCurrentAnchor() {
         
         currentAnchorID = nil
+        onManualPauseChanged?(false)
         
         self.controls.setControlsVisible(false)
     }
 
     
-    @objc private func togglePlayPause() {
+    func togglePlayPause(for anchorID: UUID) -> Bool? {
+        guard currentAnchorID == anchorID, isTracking(anchorID) else { return nil }
+        togglePlayPause()
+        return isManuallyPaused
+    }
+
+    private func togglePlayPause() {
         guard let currentAnchorID = currentAnchorID,
               let player = playersByAnchor[currentAnchorID] else { return }
         
@@ -266,6 +275,7 @@ class ARSceneVideoManager {
         }
         
         controls.updatePlayPauseIcon(isPlaying: !isManuallyPaused)
+        onManualPauseChanged?(isManuallyPaused)
     }
     
     @MainActor

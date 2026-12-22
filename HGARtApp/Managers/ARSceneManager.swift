@@ -89,6 +89,17 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
         set { videoManager.onArtworkChanged = newValue }
     }
 
+    @MainActor
+    var onManualPauseChanged: ((Bool) -> Void)? {
+        get { videoManager.onManualPauseChanged }
+        set { videoManager.onManualPauseChanged = newValue }
+    }
+
+    @MainActor
+    func togglePlayback(for anchorID: UUID) -> Bool? {
+        videoManager.togglePlayPause(for: anchorID)
+    }
+
     func setTargets(_ targets: [ARTarget]) {
         print("ARSceneManager: setTargets with count: \(targets.count)")
         

@@ -4,10 +4,9 @@ import UIKit
 final class InfoMenuView: UIView {
 
     private enum Style {
-        static let primary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 1)
-        static let onPrimary = UIColor(red: 15 / 255, green: 15 / 255, blue: 17 / 255, alpha: 1)
-        static let secondary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 0.62)
-        static let stroke = UIColor(white: 1, alpha: 0.14)
+        static let primary = AppTheme.primary
+        static let onPrimary = AppTheme.onPrimary
+        static let secondary = AppTheme.secondary
     }
 
     var onClose: (() -> Void)?
@@ -40,13 +39,8 @@ final class InfoMenuView: UIView {
         sheet.layer.shadowRadius = 10
         addSubview(sheet)
 
-        let glass = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+        let glass = SheetGlassView()
         glass.translatesAutoresizingMaskIntoConstraints = false
-        glass.clipsToBounds = true
-        glass.layer.cornerRadius = 34
-        glass.layer.borderWidth = 1
-        glass.layer.borderColor = Style.stroke.cgColor
-        glass.contentView.backgroundColor = UIColor(white: 0, alpha: 0.55)
         sheet.addSubview(glass)
 
         soundSwitch.isUserInteractionEnabled = false
@@ -94,7 +88,7 @@ final class InfoMenuView: UIView {
     private func makeGrabber() -> UIView {
         let area = UIView()
         let grabber = UIView()
-        grabber.backgroundColor = UIColor(white: 1, alpha: 0.3)
+        grabber.backgroundColor = AppTheme.grabber
         grabber.layer.cornerRadius = 2.5
         grabber.translatesAutoresizingMaskIntoConstraints = false
         area.addSubview(grabber)

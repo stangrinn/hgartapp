@@ -4,11 +4,11 @@ import UIKit
 final class HowItWorksView: UIView {
 
     private enum Style {
-        static let primary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 1)
-        static let onPrimary = UIColor(red: 15 / 255, green: 15 / 255, blue: 17 / 255, alpha: 1)
-        static let secondary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 0.62)
-        static let stroke = UIColor(white: 1, alpha: 0.14)
-        static let controlFill = UIColor(white: 1, alpha: 0.12)
+        static let primary = AppTheme.primary
+        static let onPrimary = AppTheme.onPrimary
+        static let secondary = AppTheme.secondary
+        static let stroke = AppTheme.stroke
+        static let controlFill = AppTheme.controlFill
     }
 
     var onClose: (() -> Void)?
@@ -33,13 +33,8 @@ final class HowItWorksView: UIView {
         sheet.layer.shadowRadius = 10
         addSubview(sheet)
 
-        let glass = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+        let glass = SheetGlassView()
         glass.translatesAutoresizingMaskIntoConstraints = false
-        glass.clipsToBounds = true
-        glass.layer.cornerRadius = 34
-        glass.layer.borderWidth = 1
-        glass.layer.borderColor = Style.stroke.cgColor
-        glass.contentView.backgroundColor = UIColor(white: 0, alpha: 0.55)
         sheet.addSubview(glass)
 
         let scroll = UIScrollView()
@@ -84,7 +79,7 @@ final class HowItWorksView: UIView {
     private func makeHeader() -> UIView {
         let grabberArea = UIView()
         let grabber = UIView()
-        grabber.backgroundColor = UIColor(white: 1, alpha: 0.3)
+        grabber.backgroundColor = AppTheme.grabber
         grabber.layer.cornerRadius = 2.5
         grabber.translatesAutoresizingMaskIntoConstraints = false
         grabberArea.addSubview(grabber)
@@ -169,11 +164,10 @@ final class HowItWorksView: UIView {
     }
 
     private func step(icon: String, title: String, text: String) -> UIView {
-        let tile = UIView()
+        let tile = SheetBorderView()
         tile.backgroundColor = Style.controlFill
         tile.layer.cornerRadius = 14
         tile.layer.borderWidth = 1
-        tile.layer.borderColor = Style.stroke.cgColor
 
         let image = UIImageView(image: UIImage(named: icon)?.withRenderingMode(.alwaysTemplate))
         image.tintColor = Style.primary

@@ -11,6 +11,7 @@ class ViewController: UIViewController {
     private var arCoreManager: ARSceneCoreManager?
     private var sceneView: ARSCNView?
     private var scanChrome: ScanChromeView?
+    private var playbackFeedback: ArtworkPlaybackFeedbackView?
     private var isScanChromeHidden = false
     private var hideChromeGesture: UISwipeGestureRecognizer?
     private var showChromeGesture: UISwipeGestureRecognizer?
@@ -32,10 +33,17 @@ class ViewController: UIViewController {
     private var isTargetsLoading: Bool = false
     private var pipelineProgress: Float = 0.0
     private static let onboardingCollapsedKey: String = "onboardingCollapsed"
-    
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        launchLoader != nil && traitCollection.userInterfaceStyle == .light ? .darkContent : .lightContent
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: ViewController, _) in
+            controller.setNeedsStatusBarAppearanceUpdate()
+        }
         showLaunchLoader()
         launchLoader?.setProgress(0.0, animated: false)
 
@@ -143,13 +151,17 @@ class ViewController: UIViewController {
         view.addSubview(chrome)
         scanChrome = chrome
 
+        let feedback = ArtworkPlaybackFeedbackView(frame: view.bounds)
+        view.addSubview(feedback)
+        playbackFeedback = feedback
+
         let hide = UISwipeGestureRecognizer(target: self, action: #selector(hideScanChrome))
         hide.direction = .down
         hide.delegate = self
         view.addGestureRecognizer(hide)
         hideChromeGesture = hide
 
-        let show = UISwipeGestureRecognizer(target: self, action: #selector(showScanChromeAfterSwipe))
+        let show = UISwipeGestureRecognizer(target: self, action: #selector(handleScanSwipeUp))
         show.direction = .up
         show.delegate = self
         view.addGestureRecognizer(show)
@@ -160,8 +172,12 @@ class ViewController: UIViewController {
         setScanChromeHidden(true)
     }
 
-    @objc private func showScanChromeAfterSwipe() {
-        setScanChromeHidden(false)
+    @objc private func handleScanSwipeUp() {
+        if isScanChromeHidden {
+            setScanChromeHidden(false)
+        } else if let (target, player) = arSceneManager?.currentArtwork {
+            presentArtworkInfo(target: target, player: player)
+        }
     }
 
     private func setScanChromeHidden(_ hidden: Bool) {
@@ -169,6 +185,7 @@ class ViewController: UIViewController {
 
         isScanChromeHidden = hidden
         scanChrome.setInterfaceHidden(hidden)
+        playbackFeedback?.setImmersive(hidden)
     }
 
     private func presentContextualInfo() {
@@ -192,6 +209,7 @@ class ViewController: UIViewController {
         menu.onExpand = { [weak self] targetID in
             self?.arSceneManager?.pauseForArtworkInfo(targetID: targetID)
         }
+        menu.onCollapse = { [weak self] in self?.arSceneManager?.resumeAfterArtworkInfo() }
         menu.onSave = { [weak self] target in self?.saveArtworkVideo(target) }
         menu.onShare = { [weak self] target, source in self?.shareArtwork(target, source: source) }
         menu.onWebsite = { [weak self] in self?.openURL(AppSettings.websiteURL) }
@@ -436,11 +454,13 @@ class ViewController: UIViewController {
         loader.layer.zPosition = 999
         view.addSubview(loader)
         launchLoader = loader
+        setNeedsStatusBarAppearanceUpdate()
     }
 
     private func hideLaunchLoader() {
         launchLoader?.dismiss(minimumVisibleSince: launchLoaderShownAt)
         launchLoader = nil
+        setNeedsStatusBarAppearanceUpdate()
     }
     
     private func setupSceneView() {
@@ -452,7 +472,23 @@ class ViewController: UIViewController {
         scene.scene = SCNScene()
         scene.antialiasingMode = .multisampling4X
         scene.preferredFramesPerSecond = 60
+        scene.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(artworkVideoTapped(_:))))
         self.sceneView = scene
+    }
+
+    @objc private func artworkVideoTapped(_ gesture: UITapGestureRecognizer) {
+        guard let sceneView, let hit = sceneView.hitTest(gesture.location(in: sceneView), options: nil).first else {
+            return
+        }
+        var node: SCNNode? = hit.node
+        while let current = node {
+            if let anchor = sceneView.anchor(for: current) {
+                guard let paused = arSceneManager?.togglePlayback(for: anchor.identifier) else { return }
+                playbackFeedback?.showFeedback(at: gesture.location(in: view), paused: paused)
+                return
+            }
+            node = current.parent
+        }
     }
     
     private func setupManagers() {
@@ -473,6 +509,9 @@ class ViewController: UIViewController {
             if arSceneManager == nil {
                 guard let scanChrome else { return }
                 arSceneManager = ARSceneManager(view: scanChrome)
+                arSceneManager?.onManualPauseChanged = { [weak self] paused in
+                    self?.playbackFeedback?.setPaused(paused)
+                }
                 arSceneManager?.onArtworkChanged = { [weak self] target, player in
                     guard let self else { return }
                     self.artworkInfo?.updateArtwork(
@@ -571,9 +610,12 @@ extension ViewController: UIGestureRecognizerDelegate {
               artistInfo == nil, launchLoader == nil, presentedViewController == nil else { return false }
 
         if gestureRecognizer === showChromeGesture {
-            return isScanChromeHidden && touch.location(in: view).y >= view.bounds.maxY - 160
+            if isScanChromeHidden {
+                return touch.location(in: view).y >= view.bounds.maxY - 160
+            }
+            guard arSceneManager?.currentArtwork != nil else { return false }
         }
-        if gestureRecognizer === hideChromeGesture {
+        if gestureRecognizer === hideChromeGesture || gestureRecognizer === showChromeGesture {
             guard !isScanChromeHidden else { return false }
             var touchedView = touch.view
             while let current = touchedView {

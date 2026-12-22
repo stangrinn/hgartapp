@@ -3,6 +3,7 @@
 HGARt is an iOS application that uses augmented reality to overlay videos and 3d animations on real-world art objects and places. 
 The app recognizes predefined image targets and plays corresponding videos on top of them, creating an immersive AR experience.
 
+The interface follows the iOS light or dark appearance. Camera overlays stay dark for contrast in both modes.
 
 ## Local Xcode build
 

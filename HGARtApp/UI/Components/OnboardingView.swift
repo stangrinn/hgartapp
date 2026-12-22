@@ -4,13 +4,11 @@ import UIKit
 final class OnboardingView: UIView {
 
     private enum Style {
-        static let primary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 1)
-        static let onPrimary = UIColor(red: 15 / 255, green: 15 / 255, blue: 17 / 255, alpha: 1)
-        static let secondary = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 0.62)
-        static let glassFill = UIColor(white: 0, alpha: 0.55)
-        static let stroke = UIColor(white: 1, alpha: 0.14)
-        static let controlFill = UIColor(white: 1, alpha: 0.12)
-        static let grabber = UIColor(white: 1, alpha: 0.3)
+        static let primary = AppTheme.primary
+        static let onPrimary = AppTheme.onPrimary
+        static let secondary = AppTheme.secondary
+        static let controlFill = AppTheme.controlFill
+        static let grabber = AppTheme.grabber
     }
 
     private struct Page {
@@ -90,13 +88,8 @@ final class OnboardingView: UIView {
         sheet.layer.shadowOffset = CGSize(width: 0, height: 4)
         sheet.layer.shadowRadius = 10
 
-        let glass = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+        let glass = SheetGlassView()
         glass.translatesAutoresizingMaskIntoConstraints = false
-        glass.clipsToBounds = true
-        glass.layer.cornerRadius = 34
-        glass.layer.borderWidth = 1
-        glass.layer.borderColor = Style.stroke.cgColor
-        glass.contentView.backgroundColor = Style.glassFill
         sheet.addSubview(glass)
 
         let content = UIStackView(arrangedSubviews: [makeGrabber(), makeBody(), makeActions()])
@@ -150,11 +143,10 @@ final class OnboardingView: UIView {
         logo.alignment = .center
         logo.spacing = 11.2
 
-        let illustration = UIView()
+        let illustration = SheetBorderView()
         illustration.backgroundColor = Style.controlFill
         illustration.layer.cornerRadius = 28
         illustration.layer.borderWidth = 1
-        illustration.layer.borderColor = Style.stroke.cgColor
 
         let scan = illustrationIcon
         scan.image = UIImage(named: pages[0].icon)?.withRenderingMode(.alwaysTemplate)
@@ -254,7 +246,7 @@ final class OnboardingView: UIView {
         area.isHidden = true
 
         let bar = UIView()
-        bar.backgroundColor = Style.primary
+        bar.backgroundColor = UIColor(red: 247 / 255, green: 247 / 255, blue: 245 / 255, alpha: 1)
         bar.layer.cornerRadius = 2.5
         bar.translatesAutoresizingMaskIntoConstraints = false
         area.addSubview(bar)
