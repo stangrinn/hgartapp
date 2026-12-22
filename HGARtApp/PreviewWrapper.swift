@@ -27,7 +27,7 @@ import SwiftUI
 
 struct PreviewWrapper: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> some UIViewController {
-        return CameraPermissionDeniedViewController()
+        return ViewController()
     }
 
     func updateUIViewController(_ uiViewController: UIViewControllerType, context: Context) {}

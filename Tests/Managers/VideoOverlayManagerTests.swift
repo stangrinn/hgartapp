@@ -1,45 +1,24 @@
 import XCTest
-import ARKit
 import AVFoundation
 @testable import HGArt
 
 final class VideoOverlayManagerTests: XCTestCase {
-    var mockView: UIView!
-    var mockPlayer: AVPlayer!
-    
-    override func setUp() {
-        super.setUp()
-        mockView = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
-        mockPlayer = AVPlayer()
+    @MainActor
+    func testStreamingItemUsesRemoteURLWithoutLocalFile() throws {
+        let url = "https://example.com/artwork.mp4?version=2"
+        let target = ARTarget(name: "artwork", imageUrl: "https://example.com/image.png", videoUrl: url, physicalWidth: 0.42)
+        let item = try XCTUnwrap(ARSceneVideoOverlay().makeStreamingItem(for: target))
+        let asset = try XCTUnwrap(item.asset as? AVURLAsset)
+        XCTAssertEqual(asset.url.absoluteString, url)
+        XCTAssertFalse(asset.url.isFileURL)
+        XCTAssertFalse(item.canUseNetworkResourcesForLiveStreamingWhilePaused)
     }
-    
-    override func tearDown() {
-        mockView = nil
-        mockPlayer = nil
-        super.tearDown()
+
+    @MainActor
+    func testInvalidAndLocalVideoSourcesAreRejected() {
+        for url in ["not a URL", "file:///tmp/video.mp4", "http://example.com/video.mp4", "https:///video.mp4"] {
+            let target = ARTarget(name: "artwork", imageUrl: "https://example.com/image.png", videoUrl: url, physicalWidth: 0.42)
+            XCTAssertNil(ARSceneVideoOverlay().makeStreamingItem(for: target), url)
+        }
     }
-    
-    func testSetControlsVisibility() {
-        // Testing control elements visibility
-        ARVideoOverlayManager.setControlsVisible(true)
-        ARVideoOverlayManager.setControlsVisible(false)
-        // Difficult to verify as it changes the internal state of a static class
-        XCTAssertTrue(true)
-    }
-    
-    func testUpdateMuteIcon() {
-        // Testing mute icon update
-        ARVideoOverlayManager.updateMuteIcon(isMuted: true)
-        ARVideoOverlayManager.updateMuteIcon(isMuted: false)
-        // Difficult to verify as it changes the internal state of a static class
-        XCTAssertTrue(true)
-    }
-    
-    func testUpdatePlayPauseIcon() {
-        // Testing play/pause icon update
-        ARVideoOverlayManager.updatePlayPauseIcon(isPlaying: true)
-        ARVideoOverlayManager.updatePlayPauseIcon(isPlaying: false)
-        // Difficult to verify as it changes the internal state of a static class
-        XCTAssertTrue(true)
-    }
-} 
+}

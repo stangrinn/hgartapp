@@ -3,6 +3,7 @@ import UIKit
 import ARKit
 import SceneKit
 import SpriteKit
+import AVFoundation
 
 class ARSceneManager: NSObject, ARSCNViewDelegate {
     
@@ -14,17 +15,14 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
     
     private var scannerOverlay: TargetScannerOverlay!
     
-    private var appPreloaderOverlay: AppPreloaderOverlay!
-    
     // Debounce tracking start/stop to avoid thrashing
     private var startWorkItems: [UUID: DispatchWorkItem] = [:]
     private var stopWorkItems: [UUID: DispatchWorkItem] = [:]
     
+    @MainActor
     init(view: UIView) {
         
         print("🚀 Initializing ARSceneManager")
-        
-        self.appPreloaderOverlay = AppPreloaderOverlay(view: view)
         
         self.videoManager = ARSceneVideoManager(view: view)
         
@@ -33,8 +31,75 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
         view.addSubview(scannerOverlay)
         
         super.init()
+
+        videoManager.onPlaybackStateChange = { [weak self] state in
+            guard let self else { return }
+
+            switch state {
+            case .playing:
+                self.scannerOverlay.hideScanner()
+            case .buffering:
+                if self.videoManager.hasTrackedAnchors { self.scannerOverlay.showRecognised() }
+            case .failed, .paused:
+                break
+            }
+        }
     }
     
+    @MainActor
+    func setExperienceActive(_ active: Bool) {
+        videoManager.setExperienceActive(active)
+        if !active {
+            startWorkItems.values.forEach { $0.cancel() }
+            stopWorkItems.values.forEach { $0.cancel() }
+            startWorkItems.removeAll()
+            stopWorkItems.removeAll()
+            scannerOverlay.showScanner()
+        }
+    }
+
+    @MainActor
+    func applyAutoplaySound() {
+        videoManager.applyAutoplaySound()
+    }
+
+    @MainActor
+    func pauseForArtworkInfo(targetID: String) {
+        videoManager.pauseForArtworkInfo(targetID: targetID)
+    }
+
+    @MainActor
+    func resumeAfterArtworkInfo() {
+        videoManager.resumeAfterArtworkInfo()
+    }
+
+    @MainActor
+    var isDisplayingArtwork: Bool {
+        videoManager.isDisplayingArtwork
+    }
+
+    @MainActor
+    var currentArtwork: (ARTarget, AVQueuePlayer)? {
+        videoManager.currentArtwork
+    }
+
+    @MainActor
+    var onArtworkChanged: ((ARTarget, AVQueuePlayer) -> Void)? {
+        get { videoManager.onArtworkChanged }
+        set { videoManager.onArtworkChanged = newValue }
+    }
+
+    @MainActor
+    var onManualPauseChanged: ((Bool) -> Void)? {
+        get { videoManager.onManualPauseChanged }
+        set { videoManager.onManualPauseChanged = newValue }
+    }
+
+    @MainActor
+    func togglePlayback(for anchorID: UUID) -> Bool? {
+        videoManager.togglePlayPause(for: anchorID)
+    }
+
     func setTargets(_ targets: [ARTarget]) {
         print("ARSceneManager: setTargets with count: \(targets.count)")
         
@@ -94,21 +159,17 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
 //        print("📦 Placeholder node created and added immediately")
         
         // Load video asynchronously and update the plane
-        Task {
+        Task { @MainActor in
             let ok = await videoManager.createOverlayVideoPlaneAsync(
                 for: imageAnchor,
                 targets: targets,
-                parentNode: parentNode,
-                onProgress: { [weak ps] progress in
-                    ps?.updatePreloaderProgress(for: anchor.identifier, progress: progress)
-                }
+                parentNode: parentNode
             )
             
             await MainActor.run {
                 if ok {
                     // success: hide scanner and optionally fade preloader
                     ps.fadeOutPreloader(for: anchor.identifier)
-                    self.scannerOverlay.hideScanner()
                     print("✅ 1 ARSceneManager: async video loaded for anchor: \(anchor.identifier)")
                 } else {
                     // failure: keep preloader label with message
@@ -133,6 +194,8 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
             }
             
             let id = anchor.identifier
+            // Record loss immediately, before the debounced playback update.
+            self.videoManager.updateTracking(imageAnchor.isTracked, for: id)
             
             if !imageAnchor.isTracked {
                 // Cancel any pending start; schedule a delayed stop
@@ -143,7 +206,7 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
                         guard let self else { return }
                         Task { @MainActor in
                             self.videoManager.stopVideo(for: id)
-                            self.scannerOverlay.showScanner()
+                            if !self.videoManager.hasTrackedAnchors { self.scannerOverlay.showScanner() }
                         }
                         self.stopWorkItems.removeValue(forKey: id)
                     }
@@ -160,7 +223,6 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
                         guard let self else { return }
                         Task { @MainActor in
                             self.videoManager.startVideo(for: id)
-                            self.scannerOverlay.hideScanner()
                         }
                         self.startWorkItems.removeValue(forKey: id)
                     }
