@@ -73,6 +73,7 @@ final class OnboardingView: UIView {
             handle.trailingAnchor.constraint(equalTo: trailingAnchor),
             handle.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor),
             handle.heightAnchor.constraint(equalToConstant: 44),
+            sheet.topAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.topAnchor, constant: 8),
             sheet.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             sheet.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             sheet.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor)
@@ -106,7 +107,6 @@ final class OnboardingView: UIView {
         preferredHeight.priority = .defaultHigh
 
         NSLayoutConstraint.activate([
-            sheet.topAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.topAnchor, constant: 8),
             glass.topAnchor.constraint(equalTo: sheet.topAnchor),
             glass.bottomAnchor.constraint(equalTo: sheet.bottomAnchor),
             glass.leadingAnchor.constraint(equalTo: sheet.leadingAnchor),
