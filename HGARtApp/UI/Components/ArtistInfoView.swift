@@ -1,5 +1,43 @@
 import UIKit
 
+private struct ArtistCollectionResponse: Decodable {
+    struct Data: Decodable {
+        struct Product: Decodable {
+            struct Collection: Decodable {
+                let id: String
+                let name: String
+                let slug: String
+            }
+            let collections: [Collection]
+        }
+        let product: Product?
+    }
+    let data: Data?
+    let errors: [GraphQLError]?
+}
+
+private struct ArtistSearchResponse: Decodable {
+    struct Data: Decodable {
+        struct Search: Decodable {
+            struct Item: Decodable {
+                struct Asset: Decodable { let preview: URL }
+                let productName: String
+                let slug: String
+                let productAsset: Asset?
+            }
+            let totalItems: Int
+            let items: [Item]
+        }
+        let search: Search
+    }
+    let data: Data?
+    let errors: [GraphQLError]?
+}
+
+private struct GraphQLError: Decodable {
+    let message: String
+}
+
 /// Artist profile sheet shown from the Info menu or while an AR artwork is displayed.
 final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
 
@@ -11,18 +49,31 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
     }
 
     var onBack: (() -> Void)?
-    var onOpenWebsite: (() -> Void)?
+    var onOpenURL: ((URL) -> Void)?
 
-    private let backdrop = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
+    private let backdrop = UIView()
     private let sheet = UIView()
     private let glass = SheetGlassView()
     private let grabberArea = UIView()
     private let scrollView = UIScrollView()
+    private let artworkStack = UIStackView()
+    private let artworkStatus = UILabel()
+    private let collectionTitle = UILabel()
+    private lazy var collectionButton = makeActionButton(
+        title: "Explore the collection", style: .filled, action: #selector(collectionTapped)
+    )
+    private var collectionURL: URL?
+    private var artworkTask: Task<Void, Never>?
+    private var target: ARTarget?
+    private let returnToArtwork: Bool
 
-    override init(frame: CGRect) {
+    init(frame: CGRect, target: ARTarget?, returnToArtwork: Bool) {
+        self.target = target
+        self.returnToArtwork = returnToArtwork
         super.init(frame: frame)
         backgroundColor = .clear
         setup()
+        loadArtworks()
     }
 
     required init?(coder: NSCoder) {
@@ -37,7 +88,7 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
 
         backdrop.translatesAutoresizingMaskIntoConstraints = false
         backdrop.isUserInteractionEnabled = false
-        backdrop.contentView.backgroundColor = UIColor(white: 0, alpha: 0.25)
+        backdrop.backgroundColor = UIColor(white: 0, alpha: 0.25)
         addSubview(backdrop)
 
         sheet.translatesAutoresizingMaskIntoConstraints = false
@@ -116,13 +167,12 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
         let header = UIView()
         let backButton = UIButton(type: .custom)
         backButton.translatesAutoresizingMaskIntoConstraints = false
-        backButton.accessibilityLabel = "Back to Info"
+        backButton.accessibilityLabel = returnToArtwork ? "Back to Artwork" : "Back to Info"
         backButton.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
 
-        let backIcon = UIImageView(image: UIImage(named: "IconArrowRight")?.withRenderingMode(.alwaysTemplate))
-        backIcon.tintColor = Style.secondary
+        let backIcon = UIImageView(image: UIImage(systemName: "arrow.left"))
+        backIcon.tintColor = Style.primary
         backIcon.contentMode = .scaleAspectFit
-        backIcon.transform = CGAffineTransform(rotationAngle: .pi)
         backIcon.translatesAutoresizingMaskIntoConstraints = false
         backButton.addSubview(backIcon)
 
@@ -135,7 +185,7 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
             backIcon.centerYAnchor.constraint(equalTo: backButton.centerYAnchor)
         ])
 
-        let label = makeOverline("INFO")
+        let label = makeOverline(returnToArtwork ? "ARTWORK" : "INFO")
         let row = UIStackView(arrangedSubviews: [backButton, label])
         row.axis = .horizontal
         row.alignment = .center
@@ -193,11 +243,11 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
             makeOverline("MY STORY"),
             makeTitle("Between the canvas and the unseen", size: 21, weight: .semibold),
             story,
-            makeActionButton(title: "Read the full story", style: .outline, icon: "IconExternalLink"),
-            makeOverline("SURREAL METAMORPHOSIS"),
+            makeActionButton(title: "Read the full story", style: .outline, icon: "IconExternalLink", action: #selector(storyTapped)),
+            collectionTitle,
             makeArtworkCarousel(),
             makeSocialLinks(),
-            makeActionButton(title: "Explore the collection", style: .filled),
+            collectionButton,
             makeBodyLabel("Dreams transformed into reality with Art + AR", font: italicFont(size: 17), color: Style.secondary, alignment: .center)
         ])
         content.axis = .vertical
@@ -212,32 +262,33 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
         scroll.showsHorizontalScrollIndicator = false
         scroll.heightAnchor.constraint(equalToConstant: 138).isActive = true
 
-        let colors: [[UIColor]] = [
-            [color(hex: 0x1F6666), color(hex: 0xD94026)],
-            [color(hex: 0x1A1A24), color(hex: 0xB28C4D)],
-            [color(hex: 0x402633), color(hex: 0xCC998C)],
-            [color(hex: 0x143340), color(hex: 0x99B2A6)]
-        ]
-        let cards = colors.map { GradientArtworkCard(colors: $0) as UIView }
-        let stack = UIStackView(arrangedSubviews: cards)
+        let stack = artworkStack
         stack.axis = .horizontal
         stack.spacing = 10
         stack.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(stack)
+        artworkStatus.font = .systemFont(ofSize: 13)
+        artworkStatus.textColor = Style.secondary
+        artworkStatus.numberOfLines = 0
+        artworkStatus.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(artworkStatus)
 
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
             stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-            stack.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor)
+            stack.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
+            artworkStatus.leadingAnchor.constraint(equalTo: scroll.frameLayoutGuide.leadingAnchor),
+            artworkStatus.trailingAnchor.constraint(equalTo: scroll.frameLayoutGuide.trailingAnchor),
+            artworkStatus.centerYAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerYAnchor)
         ])
 
         return scroll
     }
 
     private func makeSocialLinks() -> UIStackView {
-        let buttons = ["Instagram", "Facebook", "LinkedIn"].map { title -> UIButton in
+        let buttons = ["Instagram"].map { title -> UIButton in
             let button = SheetBorderButton(type: .custom)
             button.setAttributedTitle(
                 NSAttributedString(string: title.uppercased(), attributes: [
@@ -251,9 +302,8 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
             button.layer.cornerRadius = 25
             button.layer.borderWidth = 1
             button.heightAnchor.constraint(equalToConstant: 50).isActive = true
-            button.isUserInteractionEnabled = false
+            button.addTarget(self, action: #selector(instagramTapped), for: .touchUpInside)
             button.accessibilityLabel = title
-            button.accessibilityTraits = .staticText
 
             return button
         }
@@ -265,12 +315,12 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
         return stack
     }
 
-    private func makeActionButton(title: String, style: ActionButtonStyle, icon: String? = nil) -> UIButton {
+    private func makeActionButton(title: String, style: ActionButtonStyle, icon: String? = nil, action: Selector) -> UIButton {
         let button = SheetBorderButton(type: .custom)
         button.heightAnchor.constraint(equalToConstant: 50).isActive = true
         button.layer.cornerRadius = 25
         button.accessibilityLabel = title
-        button.addTarget(self, action: #selector(websiteTapped), for: .touchUpInside)
+        button.addTarget(self, action: action, for: .touchUpInside)
 
         if style == .filled {
             button.backgroundColor = Style.primary
@@ -367,21 +417,113 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
         return UIFont(descriptor: descriptor, size: size)
     }
 
-    private func color(hex: UInt32) -> UIColor {
-        UIColor(
-            red: CGFloat((hex >> 16) & 0xFF) / 255,
-            green: CGFloat((hex >> 8) & 0xFF) / 255,
-            blue: CGFloat(hex & 0xFF) / 255,
-            alpha: 1
-        )
+    private func loadArtworks() {
+        collectionURL = nil
+        collectionButton.isEnabled = false
+        collectionButton.alpha = 0.5
+        collectionButton.accessibilityHint = "The artwork's collection is not available."
+        guard let productURL = target?.productURL,
+              let apiURL = URL(string: "/shop-api/", relativeTo: productURL)?.absoluteURL else {
+            artworkStatus.text = "Artwork not recognised."
+            return
+        }
+        artworkStatus.text = "Loading artworks…"
+        artworkTask = Task { [weak self] in
+            do {
+                let collection: ArtistCollectionResponse = try await Self.query(
+                    apiURL, query: "query ArtworkCollection($slug: String!) { product(slug: $slug) { collections { id name slug } } }",
+                    variables: ["slug": productURL.lastPathComponent]
+                )
+                guard collection.errors?.isEmpty != false,
+                      let collections = collection.data?.product?.collections else {
+                    throw URLError(.cannotParseResponse)
+                }
+                guard collections.count == 1, let selected = collections.first else {
+                    guard !Task.isCancelled else { return }
+                    self?.artworkStatus.text = collections.isEmpty
+                        ? "This artwork has no collection."
+                        : "This artwork has multiple collections."
+                    return
+                }
+                guard !selected.slug.isEmpty,
+                      let categoryBase = URL(string: "/category/", relativeTo: productURL)?.absoluteURL else {
+                    throw URLError(.cannotParseResponse)
+                }
+                guard !Task.isCancelled else { return }
+                self?.collectionURL = categoryBase.appendingPathComponent(selected.slug)
+                self?.collectionButton.isEnabled = true
+                self?.collectionButton.alpha = 1
+                self?.collectionButton.accessibilityHint = nil
+                var items: [ArtistSearchResponse.Data.Search.Item] = []
+                repeat {
+                    let result: ArtistSearchResponse = try await Self.query(
+                        apiURL,
+                        query: "query CollectionArtworks($id: ID!, $skip: Int!) { search(input: { collectionId: $id, groupByProduct: true, take: 100, skip: $skip }) { totalItems items { productName slug productAsset { preview } } } }",
+                        variables: ["id": selected.id, "skip": items.count]
+                    )
+                    guard result.errors?.isEmpty != false, let search = result.data?.search else {
+                        throw URLError(.cannotParseResponse)
+                    }
+                    items.append(contentsOf: search.items)
+                    if items.count >= search.totalItems || search.items.isEmpty { break }
+                } while !Task.isCancelled
+                guard !Task.isCancelled, let self else { return }
+                let title = self.makeOverline(selected.name.uppercased())
+                self.collectionTitle.attributedText = title.attributedText
+                self.artworkStatus.text = items.isEmpty ? "No artworks available in this collection." : nil
+                for item in items {
+                    let url = productURL.deletingLastPathComponent().appendingPathComponent(item.slug)
+                    let card = ArtworkCard(name: item.productName, imageURL: item.productAsset?.preview) { [weak self] in
+                        self?.onOpenURL?(url)
+                    }
+                    self.artworkStack.addArrangedSubview(card)
+                }
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                self.artworkStatus.text = "Artworks are unavailable. Check your connection."
+            }
+        }
+    }
+
+    func updateArtwork(_ target: ARTarget) {
+        guard self.target?.id != target.id else { return }
+        artworkTask?.cancel()
+        self.target = target
+        collectionTitle.attributedText = nil
+        for card in artworkStack.arrangedSubviews {
+            artworkStack.removeArrangedSubview(card)
+            card.removeFromSuperview()
+        }
+        loadArtworks()
+    }
+
+    private static func query<Response: Decodable>(_ url: URL, query: String, variables: [String: Any]) async throws -> Response {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["query": query, "variables": variables])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        return try JSONDecoder().decode(Response.self, from: data)
     }
 
     @objc private func backTapped() {
         onBack?()
     }
 
-    @objc private func websiteTapped() {
-        onOpenWebsite?()
+    @objc private func storyTapped() {
+        onOpenURL?(AppSettings.websiteURL.appendingPathComponent("about"))
+    }
+
+    @objc private func collectionTapped() {
+        guard let collectionURL else { return }
+        onOpenURL?(collectionURL)
+    }
+
+    @objc private func instagramTapped() {
+        onOpenURL?(AppSettings.instagramURL)
     }
 
     @objc private func backdropTapped(_ gesture: UITapGestureRecognizer) {
@@ -407,6 +549,7 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
     }
 
     func dismiss(completion: (() -> Void)? = nil) {
+        artworkTask?.cancel()
         UIView.animate(withDuration: 0.25, animations: {
             self.alpha = 0
             self.sheet.transform = CGAffineTransform(translationX: 0, y: self.sheet.bounds.height)
@@ -414,6 +557,20 @@ final class ArtistInfoView: UIView, UIGestureRecognizerDelegate {
             self.removeFromSuperview()
             completion?()
         })
+    }
+
+    func present() {
+        layoutIfNeeded()
+        sheet.transform = CGAffineTransform(translationX: 0, y: sheet.bounds.height)
+        alpha = 0
+        UIView.animate(withDuration: 0.25) {
+            self.alpha = 1
+            self.sheet.transform = .identity
+        }
+    }
+
+    deinit {
+        artworkTask?.cancel()
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
@@ -426,31 +583,71 @@ private enum ActionButtonStyle {
     case filled
 }
 
-private final class GradientArtworkCard: UIView {
+private final class ArtworkCard: UIButton {
+    private var imageTask: Task<Void, Never>?
+    private let action: () -> Void
 
-    private let gradient = CAGradientLayer()
-
-    init(colors: [UIColor]) {
+    init(name: String, imageURL: URL?, action: @escaping () -> Void) {
+        self.action = action
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         layer.cornerRadius = 12
         layer.masksToBounds = true
-        gradient.colors = colors.map(\.cgColor)
-        gradient.startPoint = CGPoint(x: 0.5, y: 0)
-        gradient.endPoint = CGPoint(x: 0.5, y: 1)
-        layer.addSublayer(gradient)
+        backgroundColor = AppTheme.controlFill
+        accessibilityLabel = name
+        addTarget(self, action: #selector(tapped), for: .touchUpInside)
+        let image = UIImageView()
+        image.contentMode = .scaleAspectFill
+        image.clipsToBounds = true
+        image.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(image)
+        let fallback = UILabel()
+        fallback.text = name
+        fallback.textColor = AppTheme.secondary
+        fallback.font = .systemFont(ofSize: 12)
+        fallback.textAlignment = .center
+        fallback.numberOfLines = 0
+        fallback.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(fallback)
         NSLayoutConstraint.activate([
             widthAnchor.constraint(equalToConstant: 104),
-            heightAnchor.constraint(equalToConstant: 138)
+            heightAnchor.constraint(equalToConstant: 138),
+            image.topAnchor.constraint(equalTo: topAnchor),
+            image.bottomAnchor.constraint(equalTo: bottomAnchor),
+            image.leadingAnchor.constraint(equalTo: leadingAnchor),
+            image.trailingAnchor.constraint(equalTo: trailingAnchor),
+            fallback.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            fallback.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            fallback.centerYAnchor.constraint(equalTo: centerYAnchor)
         ])
+        if let imageURL {
+            imageTask = Task { [weak image, weak fallback] in
+                do {
+                    let (data, response) = try await URLSession.shared.data(from: imageURL)
+                    guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                          let artwork = UIImage(data: data) else { throw URLError(.cannotDecodeContentData) }
+                    guard !Task.isCancelled else { return }
+                    image?.image = artwork
+                    fallback?.isHidden = true
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    fallback?.text = "\(name)\nImage unavailable"
+                }
+            }
+        } else {
+            fallback.text = "\(name)\nImage unavailable"
+        }
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        gradient.frame = bounds
+    @objc private func tapped() {
+        action()
+    }
+
+    deinit {
+        imageTask?.cancel()
     }
 }

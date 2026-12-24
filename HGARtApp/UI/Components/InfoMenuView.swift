@@ -211,4 +211,14 @@ final class InfoMenuView: UIView {
             completion?()
         })
     }
+
+    func present() {
+        layoutIfNeeded()
+        sheet.transform = CGAffineTransform(translationX: 0, y: sheet.bounds.height)
+        alpha = 0
+        UIView.animate(withDuration: 0.25) {
+            self.alpha = 1
+            self.sheet.transform = .identity
+        }
+    }
 }

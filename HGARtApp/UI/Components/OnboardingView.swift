@@ -19,9 +19,9 @@ final class OnboardingView: UIView {
 
     private let pages: [OnboardingView.Page] = [
         Page(icon: "IconScan", title: "Bring the art to life",
-             message: "Point your camera at any Helena Grinshpun painting. It will start moving and sound — you can record and share the moment."),
+             message: "Point your camera at any Helena Grinshpun artwork. It will start moving and sound — you can record and share the moment."),
         Page(icon: "IconSound", title: "Listen to the story",
-             message: "Every painting has its own soundtrack and voice. Turn your sound on — headphones make it even better."),
+             message: "Every artwork has its own soundtrack. Turn off silent mode and turn the sound up — headphones make it even better."),
         Page(icon: "IconRecord", title: "Record & share",
              message: "Tap the red button to film the living artwork, then save it to Photos or share the moment with friends.")
     ]
@@ -92,21 +92,35 @@ final class OnboardingView: UIView {
         glass.translatesAutoresizingMaskIntoConstraints = false
         sheet.addSubview(glass)
 
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        glass.contentView.addSubview(scroll)
+
         let content = UIStackView(arrangedSubviews: [makeGrabber(), makeBody(), makeActions()])
         content.axis = .vertical
         content.spacing = 16
         content.translatesAutoresizingMaskIntoConstraints = false
-        glass.contentView.addSubview(content)
+        scroll.addSubview(content)
+
+        let preferredHeight = scroll.heightAnchor.constraint(equalTo: content.heightAnchor, constant: 30)
+        preferredHeight.priority = .defaultHigh
 
         NSLayoutConstraint.activate([
+            sheet.topAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.topAnchor, constant: 8),
             glass.topAnchor.constraint(equalTo: sheet.topAnchor),
             glass.bottomAnchor.constraint(equalTo: sheet.bottomAnchor),
             glass.leadingAnchor.constraint(equalTo: sheet.leadingAnchor),
             glass.trailingAnchor.constraint(equalTo: sheet.trailingAnchor),
-            content.topAnchor.constraint(equalTo: glass.contentView.topAnchor, constant: 6),
-            content.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -24),
-            content.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor)
+            scroll.topAnchor.constraint(equalTo: glass.contentView.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor),
+            content.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 6),
+            content.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -24),
+            content.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            preferredHeight
         ])
 
         return sheet
@@ -166,6 +180,20 @@ final class OnboardingView: UIView {
         message.textColor = Style.secondary
         message.numberOfLines = 0
         message.text = pages[0].message
+
+        for page in pages {
+            let sizingLabel = UILabel()
+            sizingLabel.font = message.font
+            sizingLabel.numberOfLines = 0
+            sizingLabel.text = page.message
+            sizingLabel.isHidden = true
+            sizingLabel.translatesAutoresizingMaskIntoConstraints = false
+            message.addSubview(sizingLabel)
+            NSLayoutConstraint.activate([
+                sizingLabel.widthAnchor.constraint(equalTo: message.widthAnchor),
+                message.heightAnchor.constraint(greaterThanOrEqualTo: sizingLabel.heightAnchor)
+            ])
+        }
 
         let body = UIStackView(arrangedSubviews: [logo, illustration, title, message, makeDots()])
         body.axis = .vertical
@@ -350,8 +378,20 @@ final class OnboardingView: UIView {
 
     @objc private func howTapped() { onHowItWorks?() }
 
+    func present() {
+        layoutIfNeeded()
+        guard let sheet else { return }
+        sheet.transform = CGAffineTransform(translationX: 0, y: sheet.bounds.height + 40)
+        UIView.animate(withDuration: 0.3) { sheet.transform = .identity }
+    }
+
     func dismiss() {
-        UIView.animate(withDuration: 0.3, animations: { self.alpha = 0 }, completion: { _ in
+        UIView.animate(withDuration: 0.3, animations: {
+            self.alpha = 0
+            if let sheet = self.sheet {
+                sheet.transform = CGAffineTransform(translationX: 0, y: sheet.bounds.height + 40)
+            }
+        }, completion: { _ in
             self.removeFromSuperview()
         })
     }

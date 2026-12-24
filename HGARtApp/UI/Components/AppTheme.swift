@@ -22,8 +22,8 @@ enum AppTheme {
         dark: UIColor(red: 15 / 255, green: 15 / 255, blue: 16 / 255, alpha: 1)
     )
     static let glassFill = color(
-        light: UIColor(white: 1, alpha: 0.62),
-        dark: UIColor(white: 0, alpha: 0.55)
+        light: UIColor(white: 1, alpha: 0.35),
+        dark: UIColor(white: 0, alpha: 0.35)
     )
     static let stroke = color(
         light: UIColor(red: 15 / 255, green: 15 / 255, blue: 18 / 255, alpha: 0.1),
@@ -41,7 +41,7 @@ enum AppTheme {
 
 final class SheetGlassView: UIVisualEffectView {
     init() {
-        super.init(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+        super.init(effect: UIBlurEffect(style: .systemThinMaterial))
         clipsToBounds = true
         layer.cornerRadius = 34
         layer.borderWidth = 1

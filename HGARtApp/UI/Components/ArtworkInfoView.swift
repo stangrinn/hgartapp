@@ -42,7 +42,7 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
     var onShare: ((ARTarget, UIView) -> Void)?
     var onWebsite: (() -> Void)?
     var onProduct: ((ARTarget) -> Void)?
-    var onAbout: (() -> Void)?
+    var onAbout: ((ARTarget) -> Void)?
     var onHowItWorks: (() -> Void)?
     var onReplayIntro: (() -> Void)?
     var onAutoplaySoundChanged: (() -> Void)?
@@ -311,31 +311,32 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
     }
 
     private func makeActions() -> UIView {
-        configureTile(saveButton, title: "Save", symbol: "star", action: #selector(saveTapped))
-        configureTile(shareButton, title: "Share", symbol: "square.and.arrow.up", action: #selector(shareTapped))
-        let website = makeTile(title: "Website", symbol: "arrow.up.right.square", action: #selector(websiteTapped))
+        configureTile(saveButton, title: "Save", iconName: "IconFavorite", action: #selector(saveTapped))
+        configureTile(shareButton, title: "Share", iconName: "IconShare", action: #selector(shareTapped))
+        let website = makeTile(title: "Website", iconName: "IconExternalLink", action: #selector(websiteTapped))
         let row = UIStackView(arrangedSubviews: [saveButton, shareButton, website])
         row.spacing = 8
         row.distribution = .fillEqually
         return inset(row, horizontal: 16)
     }
 
-    private func makeTile(title: String, symbol: String, action: Selector) -> UIButton {
+    private func makeTile(title: String, iconName: String, action: Selector) -> UIButton {
         let button = UIButton(type: .custom)
-        configureTile(button, title: title, symbol: symbol, action: action)
+        configureTile(button, title: title, iconName: iconName, action: action)
         return button
     }
 
-    private func configureTile(_ button: UIButton, title: String, symbol: String, action: Selector) {
+    private func configureTile(_ button: UIButton, title: String, iconName: String, action: Selector) {
         button.backgroundColor = AppTheme.controlFill
         button.layer.cornerRadius = 12
         button.heightAnchor.constraint(equalToConstant: 72).isActive = true
         button.accessibilityLabel = title
         button.addTarget(self, action: action, for: .touchUpInside)
-        let icon = UIImageView(image: UIImage(systemName: symbol))
+        let icon = UIImageView(image: UIImage(named: iconName)?.withRenderingMode(.alwaysTemplate))
         icon.tintColor = Style.primary
         icon.contentMode = .scaleAspectFit
         icon.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        icon.widthAnchor.constraint(equalToConstant: 24).isActive = true
         let label = UILabel()
         label.text = title
         label.textColor = Style.primary
@@ -589,7 +590,7 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
     @objc private func shareTapped() { onShare?(target, shareButton) }
     @objc private func websiteTapped() { onWebsite?() }
     @objc private func productTapped() { onProduct?(target) }
-    @objc private func aboutTapped() { onAbout?() }
+    @objc private func aboutTapped() { onAbout?(target) }
     @objc private func howTapped() { onHowItWorks?() }
     @objc private func replayTapped() { onReplayIntro?() }
 
@@ -677,6 +678,16 @@ final class ArtworkInfoView: UIView, UIGestureRecognizerDelegate {
             self.removeFromSuperview()
             completion?()
         })
+    }
+
+    func present() {
+        layoutIfNeeded()
+        sheet.transform = CGAffineTransform(translationX: 0, y: sheet.bounds.height)
+        alpha = 0
+        UIView.animate(withDuration: 0.25) {
+            self.alpha = 1
+            self.sheet.transform = .identity
+        }
     }
 
     deinit {

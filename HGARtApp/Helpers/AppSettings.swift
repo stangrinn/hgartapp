@@ -26,6 +26,8 @@ enum AppSettings {
         URL(string: isAppStoreBuild ? "https://helenagrinshpun.art" : "https://dev.helenagrinshpun.art")!
     }
 
+    static let instagramURL = URL(string: "https://www.instagram.com/helena_grinshpun/")!
+
     private static var isAppStoreBuild: Bool {
         #if DEBUG
         return false

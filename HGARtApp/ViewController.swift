@@ -78,6 +78,7 @@ class ViewController: UIViewController {
             }
         }
         view.addSubview(onboarding)
+        onboarding.present()
         self.onboarding = onboarding
     }
 
@@ -217,8 +218,8 @@ class ViewController: UIViewController {
             guard let url = target.productURL else { return }
             self?.openURL(url)
         }
-        menu.onAbout = { [weak self] in
-            self?.dismissArtworkInfo { [weak self] in self?.presentArtistInfo(returnToArtwork: true) }
+        menu.onAbout = { [weak self] target in
+            self?.dismissArtworkInfo { [weak self] in self?.presentArtistInfo(target: target, returnToArtwork: true) }
         }
         menu.onHowItWorks = { [weak self] in
             self?.dismissArtworkInfo { [weak self] in self?.presentHowItWorks() }
@@ -229,9 +230,8 @@ class ViewController: UIViewController {
         menu.onAutoplaySoundChanged = { [weak self] in self?.arSceneManager?.applyAutoplaySound() }
         menu.setSavingVideo(isSavingArtworkVideo)
         menu.setPreparingShare(isPreparingArtworkShare)
-        menu.alpha = 0
         view.addSubview(menu)
-        UIView.animate(withDuration: 0.25) { menu.alpha = 1 }
+        menu.present()
         artworkInfo = menu
     }
 
@@ -372,9 +372,8 @@ class ViewController: UIViewController {
         menu.onAbout = { [weak self] in
             self?.dismissInfoMenu { [weak self] in self?.presentArtistInfo() }
         }
-        menu.alpha = 0
         view.addSubview(menu)
-        UIView.animate(withDuration: 0.25) { menu.alpha = 1 }
+        menu.present()
         infoMenu = menu
     }
 
@@ -388,10 +387,10 @@ class ViewController: UIViewController {
         menu.dismiss(completion: completion)
     }
 
-    private func presentArtistInfo(returnToArtwork: Bool = false) {
+    private func presentArtistInfo(target: ARTarget? = nil, returnToArtwork: Bool = false) {
         guard artistInfo == nil else { return }
 
-        let sheet = ArtistInfoView(frame: view.bounds)
+        let sheet = ArtistInfoView(frame: view.bounds, target: target, returnToArtwork: returnToArtwork)
         sheet.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         sheet.layer.zPosition = 1000
         sheet.onBack = { [weak self, weak sheet] in
@@ -404,12 +403,9 @@ class ViewController: UIViewController {
                 }
             }
         }
-        sheet.onOpenWebsite = {
-            UIApplication.shared.open(AppSettings.websiteURL)
-        }
-        sheet.alpha = 0
+        sheet.onOpenURL = { [weak self] url in self?.openURL(url) }
         view.addSubview(sheet)
-        UIView.animate(withDuration: 0.25) { sheet.alpha = 1 }
+        sheet.present()
         artistInfo = sheet
     }
 
@@ -434,9 +430,8 @@ class ViewController: UIViewController {
             self?.dismissHowItWorks()
             self?.startScanning()
         }
-        sheet.alpha = 0
         view.addSubview(sheet)
-        UIView.animate(withDuration: 0.25) { sheet.alpha = 1 }
+        sheet.present()
         howItWorks = sheet
     }
 
@@ -517,6 +512,7 @@ class ViewController: UIViewController {
                     self.artworkInfo?.updateArtwork(
                         target, player: player, imageURL: self.arCoreManager?.referenceImageURL(for: target)
                     )
+                    self.artistInfo?.updateArtwork(target)
                 }
                 sceneView?.delegate = arSceneManager
             }

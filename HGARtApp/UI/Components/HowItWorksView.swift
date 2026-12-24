@@ -13,6 +13,7 @@ final class HowItWorksView: UIView {
 
     var onClose: (() -> Void)?
     var onStartScanning: (() -> Void)?
+    private let sheet = UIView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -25,7 +26,6 @@ final class HowItWorksView: UIView {
     }
 
     private func setup() {
-        let sheet = UIView()
         sheet.translatesAutoresizingMaskIntoConstraints = false
         sheet.layer.shadowColor = UIColor.black.cgColor
         sheet.layer.shadowOpacity = 0.35
@@ -267,8 +267,21 @@ final class HowItWorksView: UIView {
     @objc private func startTapped() { onStartScanning?() }
 
     func dismiss() {
-        UIView.animate(withDuration: 0.25, animations: { self.alpha = 0 }, completion: { _ in
+        UIView.animate(withDuration: 0.25, animations: {
+            self.alpha = 0
+            self.sheet.transform = CGAffineTransform(translationX: 0, y: self.sheet.bounds.height)
+        }, completion: { _ in
             self.removeFromSuperview()
         })
+    }
+
+    func present() {
+        layoutIfNeeded()
+        sheet.transform = CGAffineTransform(translationX: 0, y: sheet.bounds.height)
+        alpha = 0
+        UIView.animate(withDuration: 0.25) {
+            self.alpha = 1
+            self.sheet.transform = .identity
+        }
     }
 }
