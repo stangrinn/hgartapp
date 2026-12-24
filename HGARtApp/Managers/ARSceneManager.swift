@@ -39,7 +39,7 @@ class ARSceneManager: NSObject, ARSCNViewDelegate {
             case .playing:
                 self.scannerOverlay.hideScanner()
             case .buffering:
-                if self.videoManager.hasTrackedAnchors { self.scannerOverlay.showRecognised() }
+                if self.videoManager.hasTrackedAnchors { self.scannerOverlay.hideScanner() }
             case .failed, .paused:
                 break
             }
