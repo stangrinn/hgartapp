@@ -338,7 +338,7 @@ final class OnboardingView: UIView {
         how.setAttributedTitle(buttonTitle("How it works", color: Style.primary), for: .normal)
         how.addTarget(self, action: #selector(howTapped), for: .touchUpInside)
 
-        let caption = label("Camera & microphone are used only while scanning.",
+        let caption = label("Camera is used only while scanning.",
                             font: .systemFont(ofSize: 12), color: Style.secondary, kern: 0)
         caption.numberOfLines = 0
 

@@ -53,7 +53,7 @@ private extension Bundle {
 
 class ARSceneCoreManager: NSObject {
 
-    private static let remoteConfigURL: URL = URL(string: "https://dev.helenagrinshpun.art/ar-config.json")!
+    private static let remoteConfigURL: URL = AppSettings.websiteURL.appendingPathComponent("ar-config.json")
     private static let logger = Logger(subsystem: "art.hgart", category: "catalog-videos")
 
     private var targets: [ARTarget] = []
@@ -135,12 +135,25 @@ class ARSceneCoreManager: NSObject {
             return .failure(.configMissing)
         }
 
-        guard let bundleData = try? Data(contentsOf: bundleURL),
+        guard let bundleData = try? bundledConfigData(at: bundleURL),
               let bundleTargets = decodeTargets(from: bundleData) else {
             return .failure(.configInvalid)
         }
 
         return .success(bundleTargets)
+    }
+
+    /// The bundled config holds production URLs; debug builds read the same paths from the dev site.
+    private func bundledConfigData(at url: URL) throws -> Data {
+        #if DEBUG
+        let config = try String(contentsOf: url, encoding: .utf8)
+        return Data(config.replacingOccurrences(
+            of: "\(AppSettings.productionURL.absoluteString)/",
+            with: "\(AppSettings.websiteURL.absoluteString)/"
+        ).utf8)
+        #else
+        return try Data(contentsOf: url)
+        #endif
     }
 
     private func productURLsFromBundle(_ targets: [ARTarget]) -> [ARTarget] {

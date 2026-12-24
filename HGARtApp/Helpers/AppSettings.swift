@@ -21,18 +21,17 @@ enum AppSettings {
         set { UserDefaults.standard.set(newValue, forKey: autoplaySoundKey) }
     }
 
-    /// Production site only for App Store builds; debug and TestFlight builds point to the dev site.
+    static let productionURL = URL(string: "https://helenagrinshpun.art")!
+
+    /// Debug builds use the dev site. Release builds, including TestFlight, use production,
+    /// so testers and App Review see the same content as App Store users.
     static var websiteURL: URL {
-        URL(string: isAppStoreBuild ? "https://helenagrinshpun.art" : "https://dev.helenagrinshpun.art")!
+        #if DEBUG
+        return URL(string: "https://dev.helenagrinshpun.art")!
+        #else
+        return productionURL
+        #endif
     }
 
     static let instagramURL = URL(string: "https://www.instagram.com/helena_grinshpun/")!
-
-    private static var isAppStoreBuild: Bool {
-        #if DEBUG
-        return false
-        #else
-        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "receipt"
-        #endif
-    }
 }
